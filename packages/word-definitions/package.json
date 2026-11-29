@@ -35,7 +35,7 @@
   "dependencies": {
     "@scrabble-solver/types": "2.19.0",
     "cheerio": "1.2.0",
-    "follow-redirects": "1.16.2",
+    "follow-redirects": "1.16.3",
     "striptags": "3.2.0"
   },
   "devDependencies": {
