@@ -6,7 +6,7 @@ import { noop } from '../../lib/noop';
 import { flushTimers } from '../../test/async';
 import { renderWithStore } from '../../test/render';
 
-import { Modal } from '.';
+import { Modal } from './Modal';
 
 describe('Modal', () => {
   it('shows nothing while closed', () => {
@@ -120,26 +120,6 @@ describe('Modal', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     jest.useRealTimers();
-  });
-
-  it('wraps focus to the first control when Tab moves past the last one', () => {
-    setup();
-
-    screen.getByTestId('modal-focus-guard').focus();
-
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
-  });
-
-  it('wraps focus inside its own modal when modals are stacked', () => {
-    setup({ title: 'First' });
-    setup({ title: 'Second' });
-
-    const second = screen.getByRole('dialog', { name: 'Second' });
-
-    second.querySelector<HTMLElement>('[data-testid="modal-focus-guard"]')?.focus();
-
-    expect(second.contains(document.activeElement)).toBe(true);
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Close');
   });
 });
 

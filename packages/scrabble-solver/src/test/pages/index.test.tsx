@@ -251,7 +251,7 @@ describe('modals', () => {
     fireEvent.click(screen.getByRole('button', { name: english['common.close'] }));
     await flushEffects();
 
-    expect(document.querySelector('.ReactModal__Overlay--before-close')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"][data-status="close"]')).not.toBeNull();
   });
 
   it('keeps a modal mounted after closing, so reopening needs no chunk', async () => {
@@ -310,7 +310,7 @@ describe('modals', () => {
     await flushEffects();
 
     expect(store.getState().hoveredWord.word).toEqual(word);
-    expect(document.querySelectorAll('.ReactModal__Overlay--before-close').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('[role="dialog"][data-status="close"]').length).toBeGreaterThan(0);
   });
 
   it('stops rendering remaining tiles for a game that cannot count them', async () => {

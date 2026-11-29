@@ -20,7 +20,7 @@
   }
 }
 
-.afterOpen {
+.open {
   .container {
     [dir='ltr'] &,
     [dir='rtl'] & {
@@ -28,24 +28,6 @@
       opacity: 1;
     }
   }
-}
-
-.beforeClose {
-  .container {
-    opacity: 0;
-
-    [dir='ltr'] & {
-      transform: translateX(var(--modal--width));
-    }
-
-    [dir='rtl'] & {
-      transform: translateX(calc(-1 * var(--modal--width)));
-    }
-  }
-}
-
-.overlay {
-  background-color: transparent;
 }
 
 .container {
@@ -116,15 +98,4 @@
     min-width: 0;
     flex: 1;
   }
-}
-
-.focusGuard {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  outline: none;
-  opacity: 0;
-  pointer-events: none;
 }

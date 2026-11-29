@@ -1,6 +1,13 @@
+import { FloatingFocusManager, FloatingPortal, useFloating, useTransitionStatus } from '@floating-ui/react';
 import classNames from 'classnames';
-import { type FocusEvent, type FunctionComponent, type ReactNode, useCallback, useEffect, useState } from 'react';
-import ReactModal from 'react-modal';
+import {
+  type FunctionComponent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
 
 import CrossSquareFill from '@/icons/CrossSquareFill.svg';
 import { TRANSITION_DURATION_LONG } from '@/parameters';
@@ -10,26 +17,6 @@ import { IconButton } from '../IconButton';
 
 import { Section } from './components';
 import styles from './Modal.module.scss';
-
-if (typeof document !== 'undefined') {
-  ReactModal.setAppElement('#__next');
-}
-
-const FOCUSABLE_SELECTOR = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
-/**
- * react-modal wraps Tab only when focus is on the last tabbable element it finds, and the browser stops once per
- * radio group, not once per radio. So Tab past a radio group leaves the modal, and the browser decides where focus
- * lands next: Firefox 159 picks the app behind the modal. The guard is the last tab stop and wraps on its own.
- * @see https://github.com/reactjs/react-modal/issues/636
- */
-const handleFocusGuardFocus = (event: FocusEvent<HTMLElement>): void => {
-  const guard = event.currentTarget;
-  const focusable = guard.closest('[role="dialog"]')?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? [];
-  const first = Array.from(focusable).find((element) => element !== guard && !element.matches(':disabled'));
-
-  first?.focus();
-};
 
 export interface Props {
   children: ReactNode;
@@ -53,13 +40,37 @@ const ModalBase: FunctionComponent<Props> = ({
   const translate = useTranslate();
   const [shouldReturnFocusAfterClose, setShouldReturnFocusAfterClose] = useState(true);
 
+  const handleOpenChange = useCallback(
+    (open: boolean) => {
+      if (!open) {
+        onClose();
+      }
+    },
+    [onClose],
+  );
+
+  const { context, refs } = useFloating({ open: isOpen, onOpenChange: handleOpenChange });
+  const { isMounted, status } = useTransitionStatus(context, { duration: TRANSITION_DURATION_LONG });
+
   const handleEscape = useCallback(
     (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Escape pressed outside the modal: focus is somewhere in the page, and it stays there.
         setShouldReturnFocusAfterClose(false);
         setTimeout(() => {
           onClose();
         }, 0);
+      }
+    },
+    [onClose],
+  );
+  const handleKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'Escape') {
+        // Escape pressed inside the modal closes this modal only: stopping the event keeps it from `handleEscape`,
+        // which every mounted modal listens with, so stacked modals close one at a time.
+        event.stopPropagation();
+        onClose();
       }
     },
     [onClose],
@@ -79,48 +90,49 @@ const ModalBase: FunctionComponent<Props> = ({
     }
   }, [isOpen]);
 
+  if (!isMounted) {
+    return null;
+  }
+
   return (
-    <ReactModal
-      aria={{ modal: true }}
-      className={{
-        afterOpen: styles.afterOpen,
-        base: classNames(styles.modal, modalClassName),
-        beforeClose: styles.beforeClose,
-      }}
-      closeTimeoutMS={TRANSITION_DURATION_LONG}
-      contentLabel={title}
-      isOpen={isOpen}
-      overlayClassName={styles.overlay}
-      role="dialog"
-      shouldReturnFocusAfterClose={shouldReturnFocusAfterClose}
-      onRequestClose={onClose}
-    >
-      <div className={classNames(styles.container, className)}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>{title}</h1>
+    <FloatingPortal>
+      <FloatingFocusManager
+        closeOnFocusOut={false}
+        context={context}
+        disabled={!isOpen}
+        initialFocus={refs.floating}
+        returnFocus={shouldReturnFocusAfterClose}
+      >
+        <div
+          aria-label={title}
+          aria-modal="true"
+          className={classNames(styles.modal, modalClassName, { [styles.open]: status === 'open' })}
+          data-status={status}
+          ref={refs.setFloating}
+          role="dialog"
+          tabIndex={-1}
+          onKeyDown={handleKeyDown}
+        >
+          <div className={classNames(styles.container, className)}>
+            <div className={styles.header}>
+              <h1 className={styles.title}>{title}</h1>
 
-          <IconButton
-            aria-label={translate('common.close')}
-            className={styles.closeButton}
-            Icon={CrossSquareFill}
-            tooltip={translate('common.close')}
-            onClick={onClose}
-          />
+              <IconButton
+                aria-label={translate('common.close')}
+                className={styles.closeButton}
+                Icon={CrossSquareFill}
+                tooltip={translate('common.close')}
+                onClick={onClose}
+              />
+            </div>
+
+            <div className={styles.content}>{children}</div>
+
+            {footer && <div className={styles.footer}>{footer}</div>}
+          </div>
         </div>
-
-        <div className={styles.content}>{children}</div>
-
-        {footer && <div className={styles.footer}>{footer}</div>}
-
-        <span
-          aria-hidden="true"
-          className={styles.focusGuard}
-          data-testid="modal-focus-guard"
-          tabIndex={0}
-          onFocus={handleFocusGuardFocus}
-        />
-      </div>
-    </ReactModal>
+      </FloatingFocusManager>
+    </FloatingPortal>
   );
 };
 
