@@ -81,6 +81,7 @@
         "react-window": "2.5.4",
         "redux-saga": "1.6.0",
         "store2": "2.14.4",
+        "tabbable": "6.5.2",
         "use-debounce": "10.1.1",
         "wait-on": "9.5.1",
         "workbox-expiration": "7.4.1",

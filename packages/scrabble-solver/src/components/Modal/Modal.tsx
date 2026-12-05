@@ -8,6 +8,7 @@ import {
   useEffect,
   useState,
 } from 'react';
+import { type FocusableElement, tabbable } from 'tabbable';
 
 import CrossSquareFill from '@/icons/CrossSquareFill.svg';
 import { TRANSITION_DURATION_LONG } from '@/parameters';
@@ -71,6 +72,16 @@ const ModalBase: FunctionComponent<Props> = ({
         // which every mounted modal listens with, so stacked modals close one at a time.
         event.stopPropagation();
         onClose();
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        const wrapTarget = getWrapTarget(event.currentTarget, event.target, event.shiftKey);
+
+        if (wrapTarget) {
+          event.preventDefault();
+          wrapTarget.focus();
+        }
       }
     },
     [onClose],
@@ -139,3 +150,24 @@ const ModalBase: FunctionComponent<Props> = ({
 export const Modal = Object.assign(ModalBase, {
   Section,
 });
+
+/**
+ * Returns the element that Tab should move focus to when it would otherwise leave the dialog: the first tab stop for
+ * Tab pressed on the last one, the last tab stop for Shift+Tab pressed on the first one. Returns undefined when the
+ * next tab stop is inside the dialog, and the browser moves focus there itself.
+ *
+ * `FloatingFocusManager` keeps focus in the dialog too, but one animation frame late: focus first leaves the dialog
+ * for an invisible guard element, and a second Tab pressed within that frame moves it into the page behind the modal.
+ */
+function getWrapTarget(dialog: HTMLElement, target: EventTarget, isBackward: boolean): FocusableElement | undefined {
+  const tabStops = tabbable(dialog);
+  const first = tabStops.at(0);
+  const last = tabStops.at(-1);
+
+  if (isBackward) {
+    // The dialog itself holds focus right after opening, and it is not a tab stop.
+    return target === first || target === dialog ? last : undefined;
+  }
+
+  return target === last ? first : undefined;
+}

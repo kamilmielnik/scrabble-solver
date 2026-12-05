@@ -39,6 +39,69 @@ describe('Modal focus', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Close');
   });
 
+  it('wraps Tab on the last control to the first one within the same event', async () => {
+    setup({ children: <button type="button">Last</button> });
+    await flushFocus();
+
+    const last = screen.getByRole('button', { name: 'Last' });
+
+    last.focus();
+
+    expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+  });
+
+  it('wraps Shift+Tab on the first control to the last one within the same event', async () => {
+    setup({ children: <button type="button">Last</button> });
+    await flushFocus();
+
+    const first = screen.getByRole('button', { name: 'Close' });
+
+    first.focus();
+
+    expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Last' }));
+  });
+
+  it('wraps Shift+Tab to the last control while the dialog itself holds focus', async () => {
+    setup({ children: <button type="button">Last</button> });
+    await flushFocus();
+
+    expect(fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab', shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Last' }));
+  });
+
+  it('wraps Tab on the checked radio of the last group, which is its only tab stop', async () => {
+    setup({
+      children: (
+        <>
+          <input aria-label="Checked" defaultChecked name="group" type="radio" />
+          <input aria-label="Unchecked" name="group" type="radio" />
+        </>
+      ),
+    });
+    await flushFocus();
+
+    const checked = screen.getByRole('radio', { name: 'Checked' });
+
+    checked.focus();
+
+    expect(fireEvent.keyDown(checked, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+  });
+
+  it('leaves Tab between two controls to the browser', async () => {
+    setup({ children: <button type="button">Last</button> });
+    await flushFocus();
+
+    const first = screen.getByRole('button', { name: 'Close' });
+
+    first.focus();
+
+    expect(fireEvent.keyDown(first, { key: 'Tab' })).toBe(true);
+    expect(document.activeElement).toBe(first);
+  });
+
   it('hides the page behind it from assistive technology while open', () => {
     const page = document.body.appendChild(document.createElement('main'));
     const { rerender } = setup();
@@ -93,10 +156,10 @@ function getFocusGuards(dialog: HTMLElement): { after: HTMLElement; before: HTML
   };
 }
 
-function createModal(props: Partial<ComponentProps<typeof Modal>> = {}) {
+function createModal({ children = 'Content', ...props }: Partial<ComponentProps<typeof Modal>> = {}) {
   return (
     <Modal isOpen title="Title" onClose={noop} {...props}>
-      Content
+      {children}
     </Modal>
   );
 }
