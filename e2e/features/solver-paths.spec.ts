@@ -213,6 +213,10 @@ test.describe('Solver paths', () => {
       await Lib.visitIndex(page);
       await page.keyboard.press('Shift');
       await Lib.waitForCachedDictionary(page);
+      // The first tab saves the dictionary, and a moment later the time it last checked it with the server. The
+      // second tab skips its own check when that time is recent, so the test deletes it. Deleting it before the first
+      // tab has saved it does nothing: it gets saved afterwards, and the second tab sends no request.
+      await expect.poll(() => page.evaluate(isRevalidationTimeSaved)).toBe(true);
       await page.evaluate(() => caches.delete('dictionary-revalidated-at'));
       const secondTab = await context.newPage();
       const revalidation = secondTab.waitForResponse('**/api/dictionary/en-US');
@@ -290,6 +294,12 @@ async function solveQi(page: Page): Promise<void> {
   await Lib.typeBoard(page, 'i', 'horizontal', { x: 7, y: 7 });
   await Lib.typeRack(page, 'q');
   await Lib.getRackTile(page).press('Enter');
+}
+
+async function isRevalidationTimeSaved(): Promise<boolean> {
+  const cache = await caches.open('dictionary-revalidated-at');
+
+  return typeof (await cache.match('/api/dictionary/en-US')) !== 'undefined';
 }
 
 async function readCachedDictionaryLength(): Promise<number> {
