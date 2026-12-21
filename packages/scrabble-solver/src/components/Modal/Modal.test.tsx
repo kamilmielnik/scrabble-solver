@@ -6,7 +6,7 @@ import { noop } from '../../lib/noop';
 import { flushTimers } from '../../test/async';
 import { renderWithStore } from '../../test/render';
 
-import { Modal } from '.';
+import { Modal } from './Modal';
 
 describe('Modal', () => {
   it('shows nothing while closed', () => {

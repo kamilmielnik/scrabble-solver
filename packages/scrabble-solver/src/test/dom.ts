@@ -36,9 +36,6 @@ function rejectNetworkRequest(): Promise<never> {
 globalThis.fetch = rejectNetworkRequest as unknown as typeof fetch;
 window.fetch = globalThis.fetch;
 
-// `Modal` looks for the Next.js root as soon as it is imported.
-document.body.innerHTML = '<div id="__next"></div>';
-
 // Floating UI writes positions from a promise, which no test can wrap in act().
 const consoleError = console.error; // oxlint-disable-line no-console
 

@@ -5,7 +5,8 @@ export function getModal(page: Page): Locator {
 }
 
 export function getOpenModal(page: Page): Locator {
-  return page.locator('.ReactModal__Overlay--after-open:not(.ReactModal__Overlay--before-close)').getByRole('dialog');
+  // Not `getByRole`: a modal below another one is hidden from the accessibility tree.
+  return page.locator('[role="dialog"][data-status="open"]');
 }
 
 export function getBoardContainer(page: Page): Locator {

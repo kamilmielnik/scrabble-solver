@@ -37,14 +37,14 @@
   <p>
     <img src="https://img.shields.io/npm/v/scrabble-solver" alt="Version" />
     <img src="https://img.shields.io/npm/l/scrabble-solver" alt="License" />
-    <img src="https://img.shields.io/badge/bun-%3E=1.4-brightgreen.svg" />
+    <img src="https://img.shields.io/badge/bun-%3E=1.5-brightgreen.svg" />
     <img src="https://img.shields.io/node/v/scrabble-solver" alt="Node version" />
   </p>
 
   <p>
     <img src="https://github.com/kamilmielnik/scrabble-solver/actions/workflows/build.yml/badge.svg" alt="Build" />
-    <img src="https://github.com/kamilmielnik/scrabble-solver/actions/workflows/oxlint.yml/badge.svg" alt="Oxlint" />
-    <img src="https://github.com/kamilmielnik/scrabble-solver/actions/workflows/oxfmt.yml/badge.svg" alt="Oxfmt" />
+    <img src="https://github.com/kamilmielnik/scrabble-solver/actions/workflows/lint.yml/badge.svg" alt="Lint" />
+    <img src="https://github.com/kamilmielnik/scrabble-solver/actions/workflows/format.yml/badge.svg" alt="Format" />
     <img src="https://github.com/kamilmielnik/scrabble-solver/actions/workflows/e2e.yml/badge.svg" alt="E2E" />
     <img src="https://github.com/kamilmielnik/scrabble-solver/actions/workflows/unit.yml/badge.svg" alt="Unit" />
     <img src="https://github.com/kamilmielnik/scrabble-solver/actions/workflows/bunx.yml/badge.svg" alt="bunx" />
@@ -90,7 +90,7 @@ Some of the word lists below are sourced from the companion repository [kamilmie
 
 ## Run
 
-You can run Scrabble Solver on your machine - all you need is [Bun](https://bun.sh/) 1.4 or later.
+You can run Scrabble Solver on your machine - all you need is [Bun](https://bun.sh/) 1.5 or later.
 
 ```Shell
 bunx scrabble-solver@latest
@@ -215,8 +215,6 @@ bun run --filter @scrabble-solver/word-lists build
 - [Lerna](https://lerna.js.org/)
 - [Nx](https://nx.dev/)
 - [Playwright](https://playwright.dev/)
-- [Oxlint](https://oxc.rs/docs/guide/usage/linter)
-- [Oxfmt](https://oxc.rs/docs/guide/usage/formatter)
 
 ## Related projects
 

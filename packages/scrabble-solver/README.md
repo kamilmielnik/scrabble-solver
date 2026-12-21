@@ -6,7 +6,7 @@ Available at https://scrabble-solver.org in 9 languages.
 
 ## Run
 
-You can run Scrabble Solver on your machine - all you need is [Bun](https://bun.sh/) 1.4 or later.
+You can run Scrabble Solver on your machine - all you need is [Bun](https://bun.sh/) 1.5 or later.
 
 ```Shell
 bunx scrabble-solver@latest

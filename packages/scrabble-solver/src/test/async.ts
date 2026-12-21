@@ -10,7 +10,7 @@ export async function flushMicrotasks(): Promise<void> {
 }
 
 export async function advanceTimers(ms: number): Promise<void> {
-  jest.advanceTimersByTime(ms);
+  await jest.advanceTimersByTimeAsync(ms);
   await flushMicrotasks();
 }
 
