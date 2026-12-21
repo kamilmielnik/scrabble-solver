@@ -68,6 +68,11 @@ $list-edge-size: var(--focus-effect--size);
 .row {
   @include button-reset;
 
+  // As wide as the table, also next to a scrollbar that takes space: the scrollbar covers the end of the row instead of
+  // narrowing it, so the columns stay below their header buttons and do not move when the scrollbar comes or goes.
+  // A `min-width`, because react-window sets `width` inline. It also sets `left`, which this overrides in RTL only.
+  min-width: 100cqw;
+  inset-inline-start: 0;
   user-select: none;
   font-weight: 400;
 
@@ -96,6 +101,8 @@ $list-edge-size: var(--focus-effect--size);
 }
 
 .listContainer {
+  // The rows measure their width in `cqw`.
+  container-type: inline-size;
   // Lets the focus ring out past the sides of the table, but not over its header or search input.
   clip-path: inset(0 calc(-1 * var(--focus-effect--size)));
 
@@ -103,6 +110,8 @@ $list-edge-size: var(--focus-effect--size);
   > [role='list'] {
     padding-block: $list-edge-size;
     scroll-padding-block: $list-edge-size;
+    // The rows are wider than the space that a scrollbar leaves them.
+    overflow-x: hidden;
   }
 }
 

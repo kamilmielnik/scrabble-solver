@@ -46,6 +46,26 @@ test.describe('Results list in a real layout', () => {
       await expect(Lib.getResults(page).last()).toBeInViewport();
     });
 
+    test('keeps the columns below the header when the list gets a scrollbar that takes space', async ({ page }) => {
+      const results = page.getByTestId('results');
+      const headerButton = results.getByRole('button', { name: 'Points', exact: true });
+      const points = Lib.getResult(page, 0).getByTestId('points');
+      const centerBefore = await getCenterX(points);
+      expect(centerBefore).toBeCloseTo(await getCenterX(headerButton), 0);
+
+      // Headless browsers only have overlay scrollbars. A border narrows the rows' containing block the same way.
+      const list = getList(results);
+      const widthBefore = await list.evaluate((element) => element.clientWidth);
+      await list.evaluate((element) => {
+        element.style.transition = 'none';
+        element.style.borderInlineEnd = '10px solid';
+      });
+      expect(await list.evaluate((element) => element.clientWidth)).toBe(widthBefore - 10);
+
+      expect(await getCenterX(points)).toBeCloseTo(centerBefore, 0);
+      expect(centerBefore).toBeCloseTo(await getCenterX(headerButton), 0);
+    });
+
     test('previews a row reached by scrolling', async ({ page }) => {
       const list = getList(page.getByTestId('results'));
       await list.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
@@ -90,6 +110,16 @@ test.describe('Results list in a real layout', () => {
     });
   });
 });
+
+async function getCenterX(locator: Locator): Promise<number> {
+  const box = await locator.boundingBox();
+
+  if (!box) {
+    throw new Error('Expected the element to be visible');
+  }
+
+  return box.x + box.width / 2;
+}
 
 function getList(results: Locator): Locator {
   return results.locator('[role="list"]');
