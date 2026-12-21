@@ -10,6 +10,7 @@ interface RequestOptions {
 
 export interface FakeResponse {
   body: unknown;
+  end: (body?: unknown) => void;
   headers: Record<string, unknown>;
   headersSent: boolean;
   send: (body: unknown) => void;
@@ -31,6 +32,10 @@ export function createApiRequest({
 export function createApiResponse(): FakeResponse & NextApiResponse {
   const response: FakeResponse = {
     body: undefined,
+    end(body) {
+      response.body = body;
+      response.headersSent = true;
+    },
     headers: {},
     headersSent: false,
     send(body) {

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-call, max-lines */
 
 import { Gaddag } from '@kamilmielnik/gaddag';
 import { Locale } from '@scrabble-solver/types';
@@ -40,7 +40,9 @@ describe('/api/dictionary/[locale]', () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers).toMatchObject({
       'Cache-Control': 'no-cache',
+      'Content-Length': (response.body as Buffer).byteLength,
       'Content-Type': 'application/octet-stream',
+      ETag: expect.stringMatching(/^"[^"]+"$/) as string,
       Vary: 'Accept-Encoding',
     });
     expect(Gaddag.deserialize(new Uint8Array(response.body as Buffer)).has('cat')).toBe(true);
@@ -63,18 +65,91 @@ describe('/api/dictionary/[locale]', () => {
     });
   });
 
-  it('logs no bytes when Next answers the conditional request with 304', async () => {
+  it('does not send through Next, which would stringify the whole payload for an ETag of its own', async () => {
     const response = createApiResponse();
-    const send = response.send;
-
-    response.send = (body) => {
-      send(body);
-      response.statusCode = 304;
-    };
+    const send = spyOn(response, 'send');
 
     await handler(createApiRequest({ method: 'GET', query: { locale: Locale.EN_US } }), response);
 
-    expect(logEvent.mock.calls[0][0]).toMatchObject({ bytes: 0, status: 304 });
+    expect(response.body).toBeInstanceOf(Buffer);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  describe('revalidation', () => {
+    it.each([['gzip'], ['identity']])(
+      'answers 304 without a body to a client holding the %s',
+      async (acceptEncoding) => {
+        const etag = await getEtag(acceptEncoding);
+
+        const response = await download({ acceptEncoding, ifNoneMatch: etag });
+
+        expect(response.statusCode).toBe(304);
+        expect(response.body).toBeUndefined();
+        expect(response.headers).toEqual({ 'Cache-Control': 'no-cache', ETag: etag, Vary: 'Accept-Encoding' });
+      },
+    );
+
+    it('logs no bytes for a 304', async () => {
+      const etag = await getEtag();
+      logEvent.mockClear();
+
+      await download({ ifNoneMatch: etag });
+
+      expect(logEvent.mock.calls[0][0]).toMatchObject({ bytes: 0, encoding: 'identity', status: 304 });
+    });
+
+    it.each<[string, (etag: string) => string]>([
+      ['a weakened ETag', (etag) => `W/${etag}`],
+      ['a list with the ETag', (etag) => `"outdated", ${etag}`],
+      ['a list with the weakened ETag', (etag) => `"outdated",W/${etag} , "other"`],
+      ['any ETag', () => '*'],
+    ])('answers 304 to %s', async (_name, getIfNoneMatch) => {
+      const response = await download({ ifNoneMatch: getIfNoneMatch(await getEtag()) });
+
+      expect(response.statusCode).toBe(304);
+    });
+
+    it.each<[string, (etag: string) => string]>([
+      ['an outdated ETag', () => '"outdated"'],
+      ['a list of outdated ETags', () => '"outdated", W/"other"'],
+      ['an ETag without its quotes', (etag) => etag.slice(1, -1)],
+      ['an empty header', () => ''],
+    ])('sends the whole dictionary to %s', async (_name, getIfNoneMatch) => {
+      const response = await download({ ifNoneMatch: getIfNoneMatch(await getEtag()) });
+
+      expect(response.statusCode).toBe(200);
+      expect(Gaddag.deserialize(new Uint8Array(response.body as Buffer)).has('cat')).toBe(true);
+    });
+
+    it('sends the whole dictionary when the client asks to bypass caches', async () => {
+      const response = await download({ cacheControl: 'no-cache', ifNoneMatch: await getEtag() });
+
+      expect(response.statusCode).toBe(200);
+    });
+
+    it('answers 304 to a browser that revalidates with max-age=0', async () => {
+      const response = await download({ cacheControl: 'max-age=0', ifNoneMatch: await getEtag() });
+
+      expect(response.statusCode).toBe(304);
+    });
+
+    it('tells the encodings apart', async () => {
+      const response = await download({ acceptEncoding: 'gzip', ifNoneMatch: await getEtag('identity') });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers.ETag).not.toBe(await getEtag('identity'));
+    });
+
+    it('sends a rebuilt dictionary only when its words changed', async () => {
+      const etag = await getEtag();
+
+      // Every request gets a new Gaddag here, so the ETag comes from the contents and survives a restart.
+      expect((await download({ ifNoneMatch: etag })).statusCode).toBe(304);
+
+      get.mockImplementation(() => Promise.resolve(Gaddag.fromArray(['dog'])));
+
+      expect((await download({ ifNoneMatch: etag })).statusCode).toBe(200);
+    });
   });
 
   describe('content negotiation', () => {
@@ -181,12 +256,23 @@ describe('/api/dictionary/[locale]', () => {
 
 interface DownloadOptions {
   acceptEncoding?: string[] | string;
+  cacheControl?: string;
+  ifNoneMatch?: string;
   locale?: string;
 }
 
-async function download({ acceptEncoding, locale = Locale.EN_US }: DownloadOptions = {}) {
+async function getEtag(acceptEncoding?: string): Promise<string> {
+  const response = await download({ acceptEncoding });
+  return response.headers.ETag as string;
+}
+
+async function download({ acceptEncoding, cacheControl, ifNoneMatch, locale = Locale.EN_US }: DownloadOptions = {}) {
   const response = createApiResponse();
-  const headers = typeof acceptEncoding === 'undefined' ? {} : { 'accept-encoding': acceptEncoding };
+  const headers = {
+    'accept-encoding': acceptEncoding,
+    'cache-control': cacheControl,
+    'if-none-match': ifNoneMatch,
+  };
 
   await handler(createApiRequest({ headers: headers as never, method: 'GET', query: { locale } }), response);
 
