@@ -11,10 +11,10 @@ jobs:
   npx:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Wait for the released version to be published on npm
         run: |
           VERSION=$(node -p "require('./lerna.json').version")
@@ -38,7 +38,7 @@ jobs:
             done
           done
       # The specs of the released version: specs from master could cover features which are not released yet.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.VERSION }}
       # Only the test tools from the root package. Bun stays off this runner: the app must not need it.
@@ -54,7 +54,7 @@ jobs:
         run: npx start-server-and-test scrabble-solver http://localhost:3333 'npx playwright test'
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3333
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-artifacts
