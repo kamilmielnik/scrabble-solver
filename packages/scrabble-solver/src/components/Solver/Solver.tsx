@@ -65,7 +65,7 @@ const SolverBase: FunctionComponent<Props> = ({ className, onShowResults }) => {
     },
     [dispatch],
   );
-  const pointerHighlight = usePointerHighlight(highlightResult);
+  const pointerHighlight = usePointerHighlight(highlightResult, highlightedIndex !== undefined);
   const mouseCallbacks = useMemo(
     () => ({
       onBlur: pointerHighlight.onRowBlur,

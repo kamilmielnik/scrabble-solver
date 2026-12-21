@@ -185,6 +185,18 @@ describe('desktop with a pointer, where the pointer owns the highlight', () => {
     expect(store.getState().hoveredWord.word).toBeNull();
   });
 
+  it('picks the row under the pointer at its next move inside it, after something else cleared the word', () => {
+    const { store } = setup();
+
+    fireEvent.mouseMove(getRow(cat), { clientX: 10, clientY: 20 });
+    act(() => {
+      store.dispatch(hoveredWordSlice.actions.clear());
+    });
+    fireEvent.mouseMove(getRow(cat), { clientX: 11, clientY: 20 });
+
+    expect(store.getState().hoveredWord.word).toEqual(cat);
+  });
+
   it('hands the highlight back to the keyboard-focused row when the pointer leaves the list', () => {
     const { store } = setup();
 

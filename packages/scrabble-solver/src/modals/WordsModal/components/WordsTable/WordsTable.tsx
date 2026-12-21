@@ -61,7 +61,7 @@ export const WordsTable: FunctionComponent<Props> = ({ className, isOpen, onPrev
     },
     [dispatch, isOpenRef],
   );
-  const pointerHighlight = usePointerHighlight(highlightWord);
+  const pointerHighlight = usePointerHighlight(highlightWord, highlightedIndex !== -1);
   const rowProps = useMemo<WordRowData>(
     () => ({ highlightFollowsPointer, highlightedIndex, isTouchDevice, pointerHighlight, words, onPreview }),
     [highlightFollowsPointer, highlightedIndex, isTouchDevice, pointerHighlight, words, onPreview],

@@ -1,5 +1,7 @@
 import { type FocusEvent, type MouseEvent, useMemo, useRef } from 'react';
 
+import { useLatest } from './useLatest';
+
 export interface PointerHighlight<T> {
   onListMouseLeave: () => void;
   onRowBlur: (row: T, event: FocusEvent) => void;
@@ -22,13 +24,17 @@ interface Pointer<T> {
  * Highlights the row that the pointer moves onto, or the focused row. A row that only scrolled under a pointer that
  * did not move is not picked. While nothing is highlighted, the pointer also picks the row it moves inside. When the
  * pointer leaves the list, the highlight goes back to the keyboard-focused row. When focus leaves the list,
- * the highlight stays only if the pointer picked it.
+ * the highlight stays only if the pointer picked it. `isAnyRowHighlighted` comes from the state the highlight is
+ * stored in, because other code clears it too.
  */
-export function usePointerHighlight<T>(highlight: (row: T | null) => void): PointerHighlight<T> {
+export function usePointerHighlight<T>(
+  highlight: (row: T | null) => void,
+  isAnyRowHighlighted: boolean,
+): PointerHighlight<T> {
   const focusedRowRef = useRef<FocusedRow<T> | null>(null);
   const pointerRef = useRef<Pointer<T> | null>(null);
   const isPickedByPointerRef = useRef(false);
-  const isAnyRowHighlightedRef = useRef(false);
+  const isAnyRowHighlightedRef = useLatest(isAnyRowHighlighted);
 
   return useMemo(() => {
     return {
@@ -80,8 +86,7 @@ export function usePointerHighlight<T>(highlight: (row: T | null) => void): Poin
 
     function pick(row: T | null, isPickedByPointer: boolean) {
       isPickedByPointerRef.current = isPickedByPointer;
-      isAnyRowHighlightedRef.current = row !== null;
       highlight(row);
     }
-  }, [highlight]);
+  }, [highlight, isAnyRowHighlightedRef]);
 }

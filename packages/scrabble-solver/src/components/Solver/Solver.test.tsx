@@ -301,6 +301,19 @@ describe('desktop with a pointer', () => {
     expect(store.getState().results.candidate).toBe(cat);
   });
 
+  it('previews the row under the pointer at its next move inside it, after something else cleared the preview', () => {
+    const { store } = setup();
+    const [row] = screen.getAllByTestId('result');
+
+    fireEvent.mouseMove(row, { clientX: 10, clientY: 20 });
+    act(() => {
+      store.dispatch(resultsSlice.actions.changeResultCandidate(null));
+    });
+    fireEvent.mouseMove(row, { clientX: 11, clientY: 20 });
+
+    expect(store.getState().results.candidate).toBe(cat);
+  });
+
   it('applies the result on the first click', () => {
     const { store } = setup();
 
