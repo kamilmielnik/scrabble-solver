@@ -36,7 +36,7 @@
     "test": "bun test --timeout 180000 src benchmarks"
   },
   "dependencies": {
-    "@kamilmielnik/gaddag": "3.0.0",
+    "@kamilmielnik/gaddag": "4.0.0",
     "@scrabble-solver/types": "2.19.0"
   },
   "devDependencies": {

@@ -41,7 +41,7 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "@kamilmielnik/gaddag": "3.0.0",
+    "@kamilmielnik/gaddag": "4.0.0",
     "@scrabble-solver/logger": "2.19.0",
     "@scrabble-solver/types": "2.19.0",
     "@scrabble-solver/word-lists": "2.19.0"

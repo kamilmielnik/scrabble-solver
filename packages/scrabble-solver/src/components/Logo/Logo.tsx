@@ -8,5 +8,5 @@ interface Props {
 }
 
 export const Logo = forwardRef<HTMLImageElement, Props>((props, ref) => (
-  <Image {...props} alt="Scrabble Solver 2" height={LOGO_HEIGHT} priority ref={ref} src={LOGO_SRC} width={LOGO_WIDTH} />
+  <Image {...props} alt="Scrabble Solver 2" height={LOGO_HEIGHT} preload ref={ref} src={LOGO_SRC} width={LOGO_WIDTH} />
 ));
