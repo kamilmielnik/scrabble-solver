@@ -30,7 +30,7 @@
   },
   "homepage": "https://scrabble-solver.org",
   "scripts": {
-    "build": "tsc --project tsconfig.build.json && tsc",
+    "build": "tsc --project tsconfig.build.json && bun check",
     "clean": "rimraf build/",
     "test": "bun test --timeout 180000 src"
   },

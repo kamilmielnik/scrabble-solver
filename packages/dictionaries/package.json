@@ -34,7 +34,7 @@
   },
   "homepage": "https://scrabble-solver.org",
   "scripts": {
-    "build": "tsc --project tsconfig.build.json && tsc",
+    "build": "tsc --project tsconfig.build.json && bun check",
     "clean": "rimraf build/",
     "clean:dictionaries": "node ./bin/remove-dictionaries.js",
     "postbuild": "node ./bin/update-dictionaries.js",

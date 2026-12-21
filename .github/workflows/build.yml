@@ -19,4 +19,4 @@ jobs:
           node-version: 24.24.0
       - run: bun install --frozen-lockfile
       - run: bun run build
-      - run: bunx tsc --project scripts
+      - run: bun check --project scripts
