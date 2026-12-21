@@ -158,6 +158,7 @@ test.describe('#442 - Keyboard-focused result stays selected after hovering anot
     await Lib.visitIndex(page);
     await Lib.typeRack(page, 'aet');
     await Lib.solve(page);
+    await Lib.waitForResultsToBeMeasured(page);
 
     const focused = Lib.getResult(page, 3);
     const ring = page.getByTestId('row-focus-ring');

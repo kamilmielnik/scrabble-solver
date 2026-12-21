@@ -15,6 +15,10 @@ import {
 } from './selectors';
 
 const MODAL_CLOSE_TRANSITION_TIMEOUT = 500;
+/**
+ * Before the results list measures its height, it renders only the first row and `RESULTS_OVERSCAN_COUNT` (10) more.
+ */
+const FIRST_ROW_RENDERED_AFTER_MEASURING = 11;
 
 interface BoardPosition {
   x?: number;
@@ -178,6 +182,14 @@ export async function solve(page: Page): Promise<void> {
   await getRackTile(page).evaluate((input: HTMLInputElement) => input.form?.requestSubmit());
   await expect(getResultsContainer(page)).toHaveAttribute('data-outdated', 'false', { timeout: 90_000 });
   await expect(getResultsContainer(page).getByTestId('loading')).toHaveCount(0);
+}
+
+/**
+ * The results list centers the highlighted row, or the first one, once it knows its height, which undoes any earlier
+ * scroll. So wait for it before scrolling the list or comparing row positions. Needs at least 12 results.
+ */
+export async function waitForResultsToBeMeasured(page: Page): Promise<void> {
+  await expect(getResult(page, FIRST_ROW_RENDERED_AFTER_MEASURING)).toBeAttached();
 }
 
 export async function hoverResult(page: Page, index = 0): Promise<void> {

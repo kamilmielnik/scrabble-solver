@@ -15,6 +15,7 @@ test.describe('Results list in a real layout', () => {
       await Lib.visitIndex(page);
       await Lib.typeRack(page, LONG_RACK);
       await Lib.solve(page);
+      await Lib.waitForResultsToBeMeasured(page);
     });
 
     test('scrolls back to the first result when a sort changes the results', async ({ page }) => {
