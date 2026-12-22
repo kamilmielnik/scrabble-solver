@@ -2,6 +2,8 @@ import { COMMA_ARABIC, COMMA_LATIN } from '@scrabble-solver/constants';
 import { type TextDirection, Locale } from '@scrabble-solver/types';
 
 interface LocaleFeatures {
+  /** Whether `board-reader` knows the letters of this language, see `training/board-reader`. */
+  boardImages: boolean;
   comma: string;
   consonants: boolean;
   direction: TextDirection;
@@ -14,6 +16,7 @@ interface LocaleFeatures {
 
 export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
   [Locale.CA_ES]: {
+    boardImages: true,
     comma: COMMA_LATIN,
     consonants: true,
     direction: 'ltr',
@@ -24,6 +27,7 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     vowels: true,
   },
   [Locale.DE_DE]: {
+    boardImages: true,
     comma: COMMA_LATIN,
     consonants: true,
     direction: 'ltr',
@@ -34,6 +38,7 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     vowels: true,
   },
   [Locale.EN_GB]: {
+    boardImages: true,
     comma: COMMA_LATIN,
     consonants: true,
     direction: 'ltr',
@@ -44,6 +49,7 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     vowels: true,
   },
   [Locale.EN_US]: {
+    boardImages: true,
     comma: COMMA_LATIN,
     consonants: true,
     direction: 'ltr',
@@ -54,6 +60,7 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     vowels: true,
   },
   [Locale.ES_ES]: {
+    boardImages: true,
     comma: COMMA_LATIN,
     consonants: true,
     direction: 'ltr',
@@ -64,6 +71,7 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     vowels: true,
   },
   [Locale.FA_IR]: {
+    boardImages: false,
     comma: COMMA_ARABIC,
     consonants: false,
     direction: 'rtl',
@@ -74,6 +82,7 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     vowels: false,
   },
   [Locale.FR_FR]: {
+    boardImages: true,
     comma: COMMA_LATIN,
     consonants: true,
     direction: 'ltr',
@@ -84,6 +93,7 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     vowels: true,
   },
   [Locale.PL_PL]: {
+    boardImages: true,
     comma: COMMA_LATIN,
     consonants: true,
     direction: 'ltr',
@@ -94,6 +104,7 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     vowels: true,
   },
   [Locale.RO_RO]: {
+    boardImages: true,
     comma: COMMA_LATIN,
     consonants: true,
     direction: 'ltr',
@@ -104,6 +115,7 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     vowels: true,
   },
   [Locale.TR_TR]: {
+    boardImages: true,
     comma: COMMA_LATIN,
     consonants: true,
     direction: 'ltr',

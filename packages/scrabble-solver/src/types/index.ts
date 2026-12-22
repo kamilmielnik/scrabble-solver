@@ -82,6 +82,14 @@ export interface VerifiedWord extends BoardWord {
   isValid: boolean;
 }
 
+/**
+ * - `failed`: the networks that read images could not be downloaded, or they crashed
+ * - `not-found`: there is no board with tiles in the image
+ * - `too-big`: some tiles are outside of the board of the selected game
+ * - `unreadable`: the browser cannot open the image
+ */
+export type BoardImageErrorReason = 'failed' | 'not-found' | 'too-big' | 'unreadable';
+
 export type TranslationKey =
   | 'cell.enter-word'
   | 'cell.filter-cell.exclude'
