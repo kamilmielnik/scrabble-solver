@@ -9,6 +9,7 @@ describe('store', () => {
     expect(Object.keys(store.getState()).sort()).toEqual([
       'app',
       'board',
+      'boardImage',
       'cellFilters',
       'dictionary',
       'hoveredTile',

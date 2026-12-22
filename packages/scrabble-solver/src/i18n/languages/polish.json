@@ -1,4 +1,9 @@
 {
+  "board-image.error.failed": "Nie udało się odczytać obrazu. Spróbuj ponownie.",
+  "board-image.error.not-found": "Nie udało się znaleźć planszy z płytkami na obrazie.",
+  "board-image.error.too-big": "Plansza na obrazie jest za duża dla wybranej gry.",
+  "board-image.error.unreadable": "Nie udało się otworzyć obrazu.",
+  "board-image": "Wypełnij planszę z obrazu",
   "cell.enter-word": "Wprowadź słowo",
   "cell.filter-cell.exclude": "Wyklucz miejsce",
   "cell.filter-cell.include": "Miejsce docelowe",
@@ -40,6 +45,7 @@
   "keyMap.board-and-rack.remove-tile": "Zdejmij płytkę",
   "keyMap.board-and-rack.submit": "Rozwiąż",
   "keyMap.board-and-rack": "Plansza i stojak",
+  "keyMap.board.paste-image": "Wypełnij planszę ze skopiowanego obrazu",
   "keyMap.board.toggle-blank": "Oznacz/odznacz płytkę jako blank",
   "keyMap.board.toggle-cell-filter": "Zmień filtr miejsca docelowego",
   "keyMap.board.toggle-direction": "Zmień kierunek wpisywania",

@@ -1,0 +1,34 @@
+@use 'styles/mixins' as *;
+
+.boardImageAlert {
+  position: fixed;
+  z-index: var(--z-index--tooltip);
+  top: var(--spacing--l);
+  inset-inline: var(--spacing--l);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+
+  // The header is too narrow to have a free place in the middle
+  @include media('<l') {
+    top: auto;
+    bottom: var(--spacing--l);
+  }
+}
+
+.alert {
+  width: auto;
+  box-shadow: var(--box-shadow);
+  pointer-events: auto;
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing--l);
+  text-align: start;
+}
+
+.closeButton {
+  --square-button--size: 24px;
+}

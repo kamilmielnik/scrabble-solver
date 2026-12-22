@@ -6,8 +6,9 @@
 import { type PayloadAction } from '@reduxjs/toolkit';
 import { hasConfig, languages } from '@scrabble-solver/configs';
 import { type Result, Board, Locale } from '@scrabble-solver/types';
-import { call, delay, put, select, spawn, takeEvery, takeLatest } from 'redux-saga/effects';
+import { call, delay, put, race, select, spawn, take, takeEvery, takeLatest } from 'redux-saga/effects';
 
+import { BoardImageError, readBoard } from '@/board-reader';
 import { LOCALE_FEATURES } from '@/i18n/constants';
 import { loadTranslations } from '@/i18n/i18n';
 import { memoize } from '@/lib/memoize';
@@ -19,6 +20,7 @@ import { type VerifiedWord } from '@/types';
 import { initialize, reset } from './actions';
 import { appSlice, selectVersion } from './app';
 import { boardSlice, selectBoard } from './board';
+import { boardImageSlice } from './boardImage';
 import { cellFiltersSlice, selectCellFilter } from './cellFilters';
 import { dictionarySlice, selectDictionary } from './dictionary';
 import { hoveredWordSlice } from './hoveredWord';
@@ -50,6 +52,7 @@ type AnyGenerator = Generator<any, any, any>;
 
 export function* rootSaga(): AnyGenerator {
   yield takeEvery(boardSlice.actions.changeCellValue.type, onCellValueChange);
+  yield takeLatest(boardImageSlice.actions.submit.type, onBoardImageSubmit);
   yield takeEvery([rackSlice.actions.changeCharacter.type, rackSlice.actions.changeCharacters.type], onRackValueChange);
   yield takeEvery(resultsSlice.actions.applyResult.type, onApplyResult);
   yield takeLatest(resultsSlice.actions.changeResultCandidate.type, onResultCandidateChange);
@@ -73,6 +76,33 @@ function* onCellValueChange({ payload }: PayloadAction<{ value: string; x: numbe
   yield put(resultsSlice.actions.changeResultCandidate(null));
   yield put(hoveredWordSlice.actions.clear());
   yield put(verifySlice.actions.submit());
+}
+
+/**
+ * The rack stays, because images show only the board. Changing the game or the language while an image is read cancels
+ * it, because the image is read with the size and the tiles of the previous one.
+ */
+function* onBoardImageSubmit({ payload: image }: PayloadAction<Blob>): AnyGenerator {
+  const config = yield select(selectConfig);
+
+  try {
+    const { board } = yield race({
+      board: call(readBoard, image, config),
+      cancel: take([reset.type, settingsSlice.actions.changeGame.type, settingsSlice.actions.changeLocale.type]),
+    });
+
+    if (board) {
+      yield put(boardImageSlice.actions.submitSuccess());
+      yield put(boardSlice.actions.init(board));
+      yield put(cellFiltersSlice.actions.reset());
+      yield put(resultsSlice.actions.changeResultCandidate(null));
+      yield put(hoveredWordSlice.actions.clear());
+      yield put(verifySlice.actions.submit());
+    }
+  } catch (error) {
+    const reason = error instanceof BoardImageError ? error.reason : 'failed';
+    yield put(boardImageSlice.actions.submitFailure(reason));
+  }
 }
 
 function* onRackValueChange(): AnyGenerator {

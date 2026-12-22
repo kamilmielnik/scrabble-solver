@@ -1,4 +1,9 @@
 {
+  "board-image.error.failed": "No se puede leer la imagen. Inténtalo de nuevo.",
+  "board-image.error.not-found": "No se puede encontrar un tablero con fichas en la imagen.",
+  "board-image.error.too-big": "El tablero de la imagen es demasiado grande para el juego seleccionado.",
+  "board-image.error.unreadable": "No se puede abrir la imagen.",
+  "board-image": "Rellenar el tablero a partir de una imagen",
   "cell.enter-word": "Ingresar palabra",
   "cell.filter-cell.exclude": "Excluir destino",
   "cell.filter-cell.include": "Destino objetivo",
@@ -40,6 +45,7 @@
   "keyMap.board-and-rack.remove-tile": "Quitar Letra",
   "keyMap.board-and-rack.submit": "Resolver",
   "keyMap.board-and-rack": "Tablero y estante",
+  "keyMap.board.paste-image": "Rellenar el tablero a partir de una imagen copiada",
   "keyMap.board.toggle-blank": "Marcar / desmarcar un espacio en blanco",
   "keyMap.board.toggle-cell-filter": "Alternar filtro de destino",
   "keyMap.board.toggle-direction": "Alternar dirección de escritura",

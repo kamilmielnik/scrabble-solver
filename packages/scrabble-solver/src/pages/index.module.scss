@@ -8,21 +8,26 @@
   width: 100%;
   display: flex;
   align-items: flex-start;
+  gap: var(--spacing--m);
   padding: var(--nav--padding);
 }
 
+// The logo shrinks on phones that are too narrow for it and the buttons
 .navLogo {
   display: flex;
   flex: 1;
+  min-width: 0;
 }
 
 .logoContainer {
   display: flex;
+  min-width: 0;
 }
 
 .logo {
   height: var(--logo--height);
   width: auto;
+  min-width: 0;
   user-select: none;
 }
 

@@ -1,6 +1,7 @@
 import classNames from 'classnames';
 import { type FunctionComponent, memo } from 'react';
 
+import { LOCALE_FEATURES } from '@/i18n/constants';
 import CardChecklist from '@/icons/CardChecklist.svg';
 import Cog from '@/icons/Cog.svg';
 import Eraser from '@/icons/Eraser.svg';
@@ -9,8 +10,9 @@ import KeyboardFill from '@/icons/KeyboardFill.svg';
 import List from '@/icons/List.svg';
 import Sack from '@/icons/Sack.svg';
 import { GITHUB_PROJECT_URL } from '@/parameters';
-import { selectConfig, useTranslate, useTypedSelector } from '@/state';
+import { selectConfig, selectLocale, useTranslate, useTypedSelector } from '@/state';
 
+import { BoardImageButton } from '../BoardImageButton';
 import { IconButton } from '../IconButton';
 
 import styles from './NavButtons.module.scss';
@@ -35,6 +37,7 @@ const NavButtonsBase: FunctionComponent<Props> = ({
 }) => {
   const translate = useTranslate();
   const config = useTypedSelector(selectConfig);
+  const locale = useTypedSelector(selectLocale);
   const hasInvalidWords = useTypedSelector(selectHasInvalidWords);
   const hasOverusedTiles = useTypedSelector(selectHasOverusedTiles);
 
@@ -48,6 +51,8 @@ const NavButtonsBase: FunctionComponent<Props> = ({
           tooltip={translate('common.clear')}
           onClick={onClear}
         />
+
+        {LOCALE_FEATURES[locale].boardImages && <BoardImageButton className={styles.button} />}
       </div>
 
       <div className={styles.separator} />

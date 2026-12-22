@@ -1,4 +1,9 @@
 {
+  "board-image.error.failed": "Imaginea nu a putut fi citita. Incearca din nou.",
+  "board-image.error.not-found": "Nu a fost gasita nici o tabla cu piese in imagine.",
+  "board-image.error.too-big": "Tabla din imagine este prea mare pentru jocul selectat.",
+  "board-image.error.unreadable": "Imaginea nu a putut fi deschisa.",
+  "board-image": "Completeaza tabla dintr-o imagine",
   "cell.enter-word": "Introducere cuvant",
   "cell.filter-cell.exclude": "Excludeți destinația",
   "cell.filter-cell.include": "Destinație țintă",
@@ -40,6 +45,7 @@
   "keyMap.board-and-rack.remove-tile": "Indeparteaza piesa",
   "keyMap.board-and-rack.submit": "Rezolvă",
   "keyMap.board-and-rack": "Tabla si literele extrase",
+  "keyMap.board.paste-image": "Completeaza tabla dintr-o imagine copiata",
   "keyMap.board.toggle-blank": "Marcheaza/Deselecteaza campul ca liber",
   "keyMap.board.toggle-cell-filter": "Comutați filtrul țintă",
   "keyMap.board.toggle-direction": "Schimbati directia de tastare",

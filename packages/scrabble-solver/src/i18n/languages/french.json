@@ -1,4 +1,9 @@
 {
+  "board-image.error.failed": "Impossible de lire l'image. Veuillez réessayer.",
+  "board-image.error.not-found": "Impossible de trouver un plateau avec des lettres dans l'image.",
+  "board-image.error.too-big": "Le plateau de l'image est trop grand pour le jeu sélectionné.",
+  "board-image.error.unreadable": "Impossible d'ouvrir l'image.",
+  "board-image": "Remplir le plateau à partir d'une image",
   "cell.enter-word": "Entrez un mot",
   "cell.filter-cell.exclude": "Exclure la destination",
   "cell.filter-cell.include": "Destination cible",
@@ -40,6 +45,7 @@
   "keyMap.board-and-rack.remove-tile": "Supprimer une case",
   "keyMap.board-and-rack.submit": "Résoudre",
   "keyMap.board-and-rack": "Plateau & chevalet",
+  "keyMap.board.paste-image": "Remplir le plateau à partir d'une image copiée",
   "keyMap.board.toggle-blank": "Marqué/Démarqué la case en tant que vide",
   "keyMap.board.toggle-cell-filter": "Basculer le filtre de destination",
   "keyMap.board.toggle-direction": "Faire basculer la direction d'écriture",

@@ -91,6 +91,11 @@ export interface VerifiedWord extends BoardWord {
 export type BoardImageErrorReason = 'failed' | 'not-found' | 'too-big' | 'unreadable';
 
 export type TranslationKey =
+  | 'board-image.error.failed'
+  | 'board-image.error.not-found'
+  | 'board-image.error.too-big'
+  | 'board-image.error.unreadable'
+  | 'board-image'
   | 'cell.enter-word'
   | 'cell.filter-cell.exclude'
   | 'cell.filter-cell.include'
@@ -132,6 +137,7 @@ export type TranslationKey =
   | 'keyMap.board-and-rack.remove-tile'
   | 'keyMap.board-and-rack.submit'
   | 'keyMap.board-and-rack'
+  | 'keyMap.board.paste-image'
   | 'keyMap.board.toggle-blank'
   | 'keyMap.board.toggle-cell-filter'
   | 'keyMap.board.toggle-direction'

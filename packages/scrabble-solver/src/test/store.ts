@@ -3,6 +3,7 @@ import reduxSaga from 'redux-saga';
 
 import { appSlice } from '../state/app';
 import { boardSlice } from '../state/board';
+import { boardImageSlice } from '../state/boardImage';
 import { cellFiltersSlice } from '../state/cellFilters';
 import { dictionarySlice } from '../state/dictionary';
 import { hoveredTileSlice } from '../state/hoveredTile';
@@ -25,6 +26,7 @@ interface Options {
 const reducer = combineReducers({
   app: appSlice.reducer,
   board: boardSlice.reducer,
+  boardImage: boardImageSlice.reducer,
   cellFilters: cellFiltersSlice.reducer,
   dictionary: dictionarySlice.reducer,
   hoveredTile: hoveredTileSlice.reducer,

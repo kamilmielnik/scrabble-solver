@@ -60,6 +60,12 @@ test.describe('Offline', () => {
       await expect(page.getByTestId('word-7-7-horizontal').getByLabel('Valid', { exact: true })).toBeVisible();
     });
 
+    test('fills the board from an image, because the models are precached', async ({ page }) => {
+      await page.getByTestId('board-image-input').setInputFiles('packages/scrabble-solver/src/test/board.jpg');
+
+      await expect(Lib.getBoardTile(page, 4, 2)).toHaveValue('j', { timeout: 60_000 });
+    });
+
     test('opens a modal, because its chunk is precached', async ({ page }) => {
       await Lib.openSettingsModal(page);
 

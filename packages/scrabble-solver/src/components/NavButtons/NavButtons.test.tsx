@@ -44,6 +44,16 @@ describe('NavButtons', () => {
     expect(screen.queryByRole('button', { name: 'Remaining tiles' })).toBeNull();
   });
 
+  it('offers to fill the board from an image only in languages whose letters can be read', () => {
+    const { unmount } = setup();
+
+    expect(screen.getByRole('button', { name: english['board-image'] })).toBeDefined();
+    unmount();
+    setup({ settings: { ...settingsInitialState, locale: Locale.FA_IR } });
+
+    expect(screen.queryByRole('button', { name: english['board-image'] })).toBeNull();
+  });
+
   it('flags invalid words on the board', () => {
     setup({ verify: { ...verifyInitialState, invalidWords: [createVerifiedWord({ isValid: false })] } });
 
