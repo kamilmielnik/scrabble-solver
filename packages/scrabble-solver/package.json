@@ -133,7 +133,7 @@
     "env-cmd": "11.0.0",
     "happy-dom": "21.0.4",
     "postcss": "8.5.35",
-    "sass": "2.2.0",
+    "sass": "2.3.0",
     "workbox-webpack-plugin": "7.4.1"
   }
 }
