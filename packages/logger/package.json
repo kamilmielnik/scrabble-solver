@@ -1,6 +1,6 @@
 {
   "name": "@scrabble-solver/logger",
-  "version": "2.19.0",
+  "version": "2.19.1",
   "description": "JSON-lines event log for Scrabble Solver, with CSV export.",
   "keywords": [
     "logger",
