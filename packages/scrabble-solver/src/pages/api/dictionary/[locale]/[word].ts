@@ -8,6 +8,7 @@ import { getWordDefinition } from '@scrabble-solver/word-definitions';
 import { type NextApiRequest, type NextApiResponse } from 'next';
 
 import { type ApiContext, BadRequestError, withApiLog } from '@/api';
+import { localeTransliterate } from '@/lib/localeTransliterate';
 
 interface RequestData {
   locale: Locale;
@@ -73,7 +74,9 @@ async function findDefinitions(
   gaddag: Gaddag,
   { ip, ua }: ApiContext,
 ): Promise<WordDefinition[]> {
-  const lookups = await Promise.allSettled(words.map((word) => getWordDefinition(locale, word, gaddag.has(word))));
+  const lookups = await Promise.allSettled(
+    words.map((word) => getWordDefinition(locale, word, isWordAllowed(locale, word, gaddag))),
+  );
   const failures = lookups.filter(isRejected);
 
   if (failures.length > 0 && failures.length === lookups.length) {
@@ -87,8 +90,18 @@ async function findDefinitions(
 
     const word = words[index];
     logError('definition', lookup.reason, { level: 'warn', ip, ua, locale, input: word });
-    return new WordDefinition({ definitions: [], exists: false, isAllowed: gaddag.has(word), word });
+    const isAllowed = isWordAllowed(locale, word, gaddag);
+    return new WordDefinition({ definitions: [], exists: false, isAllowed, word });
   });
+}
+
+/**
+ * Dictionaries hold words the way tiles spell them, without the diacritics that the language has no tiles for.
+ * Some of them list single letters, which are words of the language, but no game lets you play them.
+ */
+function isWordAllowed(locale: Locale, word: string, gaddag: Gaddag): boolean {
+  const spelledWord = localeTransliterate(locale, word);
+  return spelledWord.length > 1 && gaddag.has(spelledWord);
 }
 
 function isRejected(lookup: PromiseSettledResult<unknown>): lookup is PromiseRejectedResult {

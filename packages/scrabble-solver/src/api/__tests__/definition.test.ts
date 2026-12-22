@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-call, max-lines */
 
 import { Gaddag } from '@kamilmielnik/gaddag';
 import { games } from '@scrabble-solver/configs';
@@ -45,13 +45,44 @@ describe('/api/dictionary/[locale]/[word]', () => {
     expect(getWordDefinition).toHaveBeenCalledWith(Locale.EN_US, 'zzz', false);
   });
 
-  // Deliberately left as it is until #472: the word is looked up as typed, with the diacritics that tiles lack
-  it('marks a word with diacritics outside the dictionary that holds it without them', async () => {
-    get.mockImplementationOnce(() => Promise.resolve(Gaddag.fromArray(['canço'])));
+  it.each([
+    [Locale.CA_ES, 'cançó', 'canço'],
+    [Locale.ES_ES, 'pingüino', 'pinguino'],
+    [Locale.FR_FR, 'cœur', 'coeur'],
+    [Locale.FR_FR, 'été', 'ete'],
+    [Locale.FR_FR, 'hôpital', 'hopital'],
+    [Locale.RO_RO, 'țară', 'tara'],
+  ])(
+    'allows a word with diacritics that the %s dictionary holds without them: %s (#472)',
+    async (locale, word, held) => {
+      get.mockImplementationOnce(() => Promise.resolve(Gaddag.fromArray([held])));
 
-    await request({ locale: Locale.CA_ES, word: 'cançó' });
+      await request({ locale, word });
 
-    expect(getWordDefinition).toHaveBeenCalledWith(Locale.CA_ES, 'cançó', false);
+      // The source is asked for the word as typed, because its entries have diacritics
+      expect(getWordDefinition).toHaveBeenCalledWith(locale, word, true);
+    },
+  );
+
+  it('tells apart letters that have tiles of their own', async () => {
+    get.mockImplementationOnce(() => Promise.resolve(Gaddag.fromArray(['ano'])));
+
+    await request({ locale: Locale.ES_ES, word: 'año' });
+
+    expect(getWordDefinition).toHaveBeenCalledWith(Locale.ES_ES, 'año', false);
+  });
+
+  it.each([
+    [Locale.CA_ES, 'a', 'a'],
+    [Locale.CA_ES, 'à', 'a'],
+    [Locale.FA_IR, 'ب', 'ب'],
+    [Locale.RO_RO, 'e', 'e'],
+  ])('does not allow a single letter, even when the %s dictionary holds it: %s (#472)', async (locale, word, held) => {
+    get.mockImplementationOnce(() => Promise.resolve(Gaddag.fromArray([held])));
+
+    await request({ locale, word });
+
+    expect(getWordDefinition).toHaveBeenCalledWith(locale, word, false);
   });
 
   it('splits, trims and de-duplicates a comma separated list', async () => {
@@ -113,6 +144,15 @@ describe('/api/dictionary/[locale]/[word]', () => {
     const response = await define('zzz,dog');
 
     expect(response.body).toContainEqual({ definitions: [], exists: false, isAllowed: false, word: 'zzz' });
+  });
+
+  it('keeps a failed word with diacritics marked as allowed (#472)', async () => {
+    get.mockImplementationOnce(() => Promise.resolve(Gaddag.fromArray(['cafe', 'ete'])));
+    getWordDefinition.mockImplementationOnce(() => Promise.reject(new Error('The operation timed out')));
+
+    const response = await request({ locale: Locale.FR_FR, word: 'été,café' });
+
+    expect(response.body).toContainEqual({ definitions: [], exists: false, isAllowed: true, word: 'été' });
   });
 
   it('answers 500 with the first error when every lookup fails', async () => {

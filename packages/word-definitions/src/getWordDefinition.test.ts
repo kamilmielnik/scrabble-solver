@@ -36,12 +36,12 @@ describe('getWordDefinition', () => {
 
   it('uses the parser of the requested locale', async () => {
     request.mockResolvedValue(
-      '<div id="vitemselected"><span>CHAT</span></div><div class="tlf_cdefinition">Petit félin.</div>',
+      '<section><h2 id="Français">Français</h2><section><h3><span class="titredef">Nom</span></h3><ol><li>Petit félin.</li></ol></section></section>',
     );
 
     const wordDefinition = await getWordDefinition(Locale.FR_FR, 'chat', true);
 
-    expect(request.mock.calls[0][0].hostname).toBe('www.cnrtl.fr');
+    expect(request.mock.calls[0][0].hostname).toBe('fr.wiktionary.org');
     expect(wordDefinition.definitions).toEqual(['Petit félin.']);
     expect(wordDefinition.exists).toBe(true);
   });

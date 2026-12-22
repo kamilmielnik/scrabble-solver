@@ -17,7 +17,6 @@ const WIKTIONARY = {
   hostname: 'en.wiktionary.org',
   pathPrefix: '/api/rest_v1/page/definition/',
 };
-const CNRTL = { hostname: 'www.cnrtl.fr', pathPrefix: '/definition/' };
 const DEXONLINE = { hostname: 'dexonline.ro', pathPrefix: '/definitie/' };
 const DICCIONARIOS = { hostname: 'www.diccionarios.com', pathPrefix: '/diccionario/espanol/' };
 const DWDS = { hostname: 'www.dwds.de', pathPrefix: '/wb/' };
@@ -31,7 +30,6 @@ const sources = [
   { encodedWord: 'caf%C3%A9', locale: Locale.EN_US, source: WIKTIONARY, word: 'café' },
   { encodedWord: '%C3%B1and%C3%BA', locale: Locale.ES_ES, source: DICCIONARIOS, word: 'ñandú' },
   { encodedWord: '%DA%A9%D8%AA%D8%A7%D8%A8', locale: Locale.FA_IR, source: VAJEHYAB, word: 'کتاب' },
-  { encodedWord: '%C3%A9t%C3%A9', locale: Locale.FR_FR, source: CNRTL, word: 'été' },
   { encodedWord: '%C5%BC%C3%B3%C5%82%C4%87', locale: Locale.PL_PL, source: SJP, word: 'żółć' },
   { encodedWord: '%C8%9Bar%C4%83', locale: Locale.RO_RO, source: DEXONLINE, word: 'țară' },
   { encodedWord: '%C3%A7%C4%B1%C4%9F', locale: Locale.TR_TR, source: TDK, word: 'çığ' },
@@ -189,6 +187,68 @@ describe('crawl - Catalan', () => {
   });
 });
 
+describe('crawl - French', () => {
+  const headers = WIKTIONARY.headers;
+
+  it('reads the page of the word and searches for its French titles', async () => {
+    serveWiktionary([], {});
+
+    await crawl(Locale.FR_FR, 'cote');
+
+    expect(request.mock.calls.map(([options]) => options)).toStrictEqual([
+      { headers, hostname: 'fr.wiktionary.org', path: '/w/rest.php/v1/page/cote/html', protocol: 'https' },
+      {
+        headers,
+        hostname: 'fr.wiktionary.org',
+        path: '/w/api.php?action=query&list=search&format=json&srnamespace=0&srprop=&srlimit=10&srsearch=intitle%3Acote%20incategory%3Afran%C3%A7ais',
+        protocol: 'https',
+      },
+    ]);
+  });
+
+  it('reads the page of every accented spelling, after the page of the word', async () => {
+    serveWiktionary(['cote', 'coté', 'Côté', 'côté', 'côte', 'côte à côte'], {
+      cote: 'cote page',
+      coté: 'coté page',
+      côte: 'côte page',
+      côté: 'côté page',
+    });
+
+    expect(await crawl(Locale.FR_FR, 'cote')).toBe('cote page\ncoté page\ncôté page\ncôte page');
+  });
+
+  it.each([
+    ['garcon', 'garçon'],
+    ['coeur', 'cœur'],
+    ['naevus', 'nævus'],
+    ['mais', 'maïs'],
+  ])('finds the page of "%s" under "%s"', async (word, title) => {
+    serveWiktionary([title], { [title]: 'accented page', [word]: 'page' });
+
+    expect(await crawl(Locale.FR_FR, word)).toBe('page\naccented page');
+  });
+
+  it('limits the number of accented pages', async () => {
+    serveWiktionary(['été', 'èté', 'êté', 'étè', 'étê'], {});
+
+    await crawl(Locale.FR_FR, 'ete');
+
+    expect(getRequestedPages()).toHaveLength(5);
+  });
+
+  it('leaves out only the accented pages that fail', async () => {
+    serveWiktionary(['coté', 'côte'], { cote: 'cote page', coté: new Error('timeout'), côte: 'côte page' });
+
+    expect(await crawl(Locale.FR_FR, 'cote')).toBe('cote page\ncôte page');
+  });
+
+  it('rejects when every request fails', async () => {
+    request.mockRejectedValue(new Error('offline'));
+
+    expect(await crawl(Locale.FR_FR, 'cote').catch(String)).toBe('Error: offline');
+  });
+});
+
 function serveWiktionary(titles: string[], pages: Record<string, Error | string>): void {
   request.mockImplementation((options) => {
     const { path } = options as { path: string };
@@ -208,7 +268,7 @@ function getRequestedPages(): string[] {
     .filter((path) => path.startsWith('/w/rest.php'));
 }
 
-function getExpectedOptions({ pathPrefix, ...options }: typeof CNRTL | typeof WIKTIONARY, encodedWord: string): object {
+function getExpectedOptions({ pathPrefix, ...options }: typeof SJP | typeof WIKTIONARY, encodedWord: string): object {
   return { ...options, path: `${pathPrefix}${encodedWord}`, protocol: 'https' };
 }
 

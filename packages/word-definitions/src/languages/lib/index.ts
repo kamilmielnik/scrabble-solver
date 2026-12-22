@@ -1,0 +1,1 @@
+export { crawlWiktionary } from './crawlWiktionary';

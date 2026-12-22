@@ -32,6 +32,9 @@ const tests = [
   { extension: 'json', locale: Locale.EN_US, word: 'zzzzqq' },
   { locale: Locale.ES_ES, word: 'corma' },
   { locale: Locale.ES_ES, word: 'portero' },
+  { locale: Locale.FR_FR, word: 'hebete' },
+  { locale: Locale.FR_FR, word: 'manges' },
+  { locale: Locale.FR_FR, word: 'xyzzyq' },
   { locale: Locale.RO_RO, word: 'aciua' },
   { locale: Locale.TR_TR, word: 'lojik' },
 ];
@@ -58,7 +61,7 @@ describe('parse', () => {
         expected: 'Acepción.',
       },
       { input: '<div itemprop="articleBody">نوشته</div>', locale: Locale.FA_IR, expected: 'نوشته' },
-      { input: '<div class="tlf_cdefinition">Félin.</div>', locale: Locale.FR_FR, expected: 'Félin.' },
+      { input: createFrenchEntry('Félin.'), locale: Locale.FR_FR, expected: 'Félin.' },
       { input: '<h1>kot</h1><p></p><p></p><p></p><p>zwierzę</p>', locale: Locale.PL_PL, expected: 'zwierzę' },
       {
         input: `
@@ -128,9 +131,9 @@ describe('parse', () => {
     });
 
     it('stays false on a page that has definitions but no entry', () => {
-      const input = '<div class="tlf_cdefinition">Félin.</div>';
+      const input = '<h1>kot</h1><p></p><p></p><p></p><p>zwierzę</p>';
 
-      expect(parse(Locale.FR_FR, input)).toEqual({ definitions: ['Félin.'], exists: false });
+      expect(parse(Locale.PL_PL, input)).toEqual({ definitions: ['zwierzę'], exists: false });
     });
   });
 });
@@ -140,7 +143,12 @@ function createEnglishPayload(definition: string): string {
 }
 
 function createFrenchEntry(...definitions: string[]): string {
-  const items = definitions.map((definition) => `<div class="tlf_cdefinition">${definition}</div>`).join('');
+  const items = definitions.map((definition) => `<li>${definition}</li>`).join('');
 
-  return `<li id="vitemselected"><span>MOT</span></li>${items}`;
+  return `
+    <section>
+      <h2 id="Français">Français</h2>
+      <section><h3><span class="titredef">Nom commun</span></h3><ol>${items}</ol></section>
+    </section>
+  `;
 }
