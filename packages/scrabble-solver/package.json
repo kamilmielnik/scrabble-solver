@@ -126,7 +126,7 @@
     "env-cmd": "11.0.0",
     "happy-dom": "21.0.4",
     "include-media": "2.0.0",
-    "normalize.css": "8.0.1",
+    "modern-normalize": "3.0.1",
     "postcss": "8.5.35",
     "sass": "2.3.0",
     "workbox-precaching": "7.4.1",
