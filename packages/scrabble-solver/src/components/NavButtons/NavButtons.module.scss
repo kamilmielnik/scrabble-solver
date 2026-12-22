@@ -25,7 +25,8 @@
   height: 32px;
 }
 
-.error {
+// Wins over the colors of `IconButton` by specificity, because the order of stylesheets is not stable
+.button.error {
   &,
   &:active,
   &:focus,
