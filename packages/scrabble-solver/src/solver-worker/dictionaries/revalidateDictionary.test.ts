@@ -1,3 +1,5 @@
+/* eslint-disable max-lines */
+
 import { Locale } from '@scrabble-solver/types';
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 
@@ -11,6 +13,10 @@ const HOUR = 60 * 60 * 1000;
 const fetchCalls: { cache: RequestCache | undefined; ifNoneMatch: string | undefined; url: string }[] = [];
 const updatedTimestamps: string[] = [];
 let respond: () => Promise<Response> = () => Promise.resolve(notModified());
+
+let build = (compact: ArrayBuffer) => Promise.resolve(new Uint8Array(compact));
+
+await mock.module('./buildDictionary', () => ({ buildDictionary: (compact: ArrayBuffer) => build(compact) }));
 
 await mock.module('./expirationManager', () => ({
   expirationManager: {
@@ -45,6 +51,7 @@ describe('revalidateDictionary', () => {
     fetchCalls.length = 0;
     updatedTimestamps.length = 0;
     respond = () => Promise.resolve(notModified());
+    build = (compact) => Promise.resolve(new Uint8Array(compact));
   });
 
   /**
@@ -55,7 +62,9 @@ describe('revalidateDictionary', () => {
     const locale = await unthrottled(Locale.EN_US);
     await cacheDictionary(locale, 'dictionary', '"v1"');
     await revalidateDictionary(locale);
-    expect(fetchCalls).toEqual([{ cache: 'no-cache', ifNoneMatch: '"v1"', url: '/api/dictionary/en-US' }]);
+    expect(fetchCalls).toEqual([
+      { cache: 'no-cache', ifNoneMatch: '"v1"', url: '/api/dictionary/en-US?format=compact' },
+    ]);
   });
 
   it('keeps the cached body on 304', async () => {
@@ -73,6 +82,25 @@ describe('revalidateDictionary', () => {
     await revalidateDictionary(locale);
     expect(await readCachedDictionary(locale)).toBe('new');
     expect(updatedTimestamps).toEqual([getDictionaryUrl(locale)]);
+  });
+
+  it('caches what was built from the download, under the version of the download', async () => {
+    const locale = await unthrottled(Locale.PL_PL);
+    const headers = {
+      'content-encoding': 'gzip',
+      'content-length': '7',
+      date: 'Mon, 21 Dec 2026 00:00:00 GMT',
+      etag: '"v1"',
+    };
+    respond = () => Promise.resolve(new Response('compact', { headers }));
+    build = (compact) => Promise.resolve(new TextEncoder().encode(`built from ${new TextDecoder().decode(compact)}`));
+    await revalidateDictionary(locale);
+    const cached = await (await caches.open(DICTIONARY_CACHE)).match(getDictionaryUrl(locale));
+    expect(await cached?.text()).toBe('built from compact');
+    expect(cached?.headers.get('etag')).toBe('"v1"');
+    expect(cached?.headers.get('date')).toBe(headers.date);
+    expect(cached?.headers.has('content-length')).toBe(false);
+    expect(cached?.headers.has('content-encoding')).toBe(false);
   });
 
   it('omits If-None-Match when nothing is cached', async () => {
@@ -149,6 +177,28 @@ describe('revalidateDictionary', () => {
     respond = () => Promise.resolve(notModified());
     await revalidateDictionary(locale);
     expect(fetchCalls).toHaveLength(2);
+  });
+});
+
+describe('revalidateDictionary after a failed build', () => {
+  beforeEach(() => {
+    fetchCalls.length = 0;
+    updatedTimestamps.length = 0;
+  });
+
+  /** The failure outlives a test, so this locale is used in no other one. */
+  it('keeps the cached body and does not retry until the next page load', async () => {
+    const locale = await unthrottled(Locale.CA_ES);
+    await cacheDictionary(locale, 'old', '"v1"');
+    respond = () => Promise.resolve(new Response('compact', { headers: { etag: '"v2"' } }));
+    build = () => Promise.reject(new Error('Out of memory'));
+    const failure = await revalidateDictionary(locale).catch((error: Error) => error.message);
+    await revalidateDictionary(locale);
+    expect(failure).toBe('Out of memory');
+    expect(fetchCalls).toHaveLength(1);
+    expect(updatedTimestamps).toEqual([]);
+    expect(await readCachedDictionary(locale)).toBe('old');
+    expect(await readPersistedRevalidatedAt(locale)).toBeNaN();
   });
 });
 

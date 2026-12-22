@@ -198,7 +198,10 @@ test.describe('Solver paths', () => {
    * Cache API, which WebKit empties on reload in Playwright's ephemeral contexts.
    */
   test.describe('dictionary cache', () => {
-    test('stores the dictionary decompressed, although the server sent it compressed', async ({ page, request }) => {
+    test('stores the dictionary built, although the server sent it compact and compressed', async ({
+      page,
+      request,
+    }) => {
       const plainDictionary = await request.get('/api/dictionary/en-US', {
         headers: { 'Accept-Encoding': 'identity' },
       });
@@ -219,7 +222,7 @@ test.describe('Solver paths', () => {
       await expect.poll(() => page.evaluate(isRevalidationTimeSaved)).toBe(true);
       await page.evaluate(() => caches.delete('dictionary-revalidated-at'));
       const secondTab = await context.newPage();
-      const revalidation = secondTab.waitForResponse('**/api/dictionary/en-US');
+      const revalidation = secondTab.waitForResponse('**/api/dictionary/en-US?format=compact');
       await Lib.visitIndex(secondTab);
       await secondTab.keyboard.press('Shift');
 
@@ -246,6 +249,24 @@ test.describe('Solver paths', () => {
         .poll(() => secondTab.evaluate(readCachedDictionaryLength), { timeout: 60_000 })
         .toBeGreaterThan('corrupt'.length);
     });
+  });
+
+  test('keeps solving with the cached dictionary when a newer one cannot be built', async ({ context, page }) => {
+    await Lib.visitIndex(page);
+    await page.keyboard.press('Shift');
+    await Lib.waitForCachedDictionary(page);
+    await page.evaluate(() => caches.delete('dictionary-revalidated-at'));
+    const secondTab = await context.newPage();
+    await secondTab.route('**/api/dictionary/*', (route) => route.fulfill({ body: 'corrupt', status: 200 }));
+    const download = secondTab.waitForResponse('**/api/dictionary/en-US?format=compact');
+    await Lib.visitIndex(secondTab);
+    await secondTab.keyboard.press('Shift');
+    await download;
+    const solveRequests = Lib.trackRequests(secondTab, '/api/solve');
+    await solveQi(secondTab);
+
+    await Lib.assertResult(secondTab, 0, 'qi', 11);
+    expect(solveRequests).toEqual([]);
   });
 
   test.describe('when nothing can answer', () => {

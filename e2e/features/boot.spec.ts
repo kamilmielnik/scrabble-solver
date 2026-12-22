@@ -103,7 +103,7 @@ test.describe('Boot', () => {
 
       expect(dictionaryRequests).toEqual([]);
 
-      const dictionaryRequest = page.waitForRequest('**/api/dictionary/en-US');
+      const dictionaryRequest = page.waitForRequest('**/api/dictionary/en-US?format=compact');
       await page.keyboard.press('Shift');
       await dictionaryRequest;
     });
