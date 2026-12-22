@@ -37,11 +37,11 @@
   },
   "dependencies": {
     "@kamilmielnik/gaddag": "5.0.0",
+    "@scrabble-solver/constants": "2.19.0",
     "@scrabble-solver/types": "2.19.0"
   },
   "devDependencies": {
     "@scrabble-solver/configs": "2.19.0",
-    "@scrabble-solver/constants": "2.19.0",
     "@scrabble-solver/dictionaries": "2.19.0"
   }
 }
