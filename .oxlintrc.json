@@ -42,7 +42,8 @@
     "packages/scrabble-solver/next.config.js",
     "scripts/record-screencast.ts",
     "packages/scrabble-solver/public/service-worker.js",
-    "**/.next/**/*"
+    "**/.next/**/*",
+    "training/board-reader/kernels.ts"
   ],
   "rules": {
     "import/default": "error",

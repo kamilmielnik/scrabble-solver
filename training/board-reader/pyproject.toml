@@ -1,0 +1,11 @@
+[project]
+name = "board-reader-training"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0", "torch==2.16.0"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+ignore = ["E741", "F403", "F405"]
