@@ -25,7 +25,7 @@ import { boardSlice, cellFiltersSlice, selectConfig, selectLocale, useTypedSelec
 import { type Direction, type Point } from '@/types';
 
 import { continuesDigraph, findDigraphJoin, findJoinInLastCell } from '../findDigraphJoin';
-import { createGrid, getPositionInGrid, isSamePoint, toggleDirection } from '../lib';
+import { createGrid, getPositionInGrid, isSamePoint, isUnreadBlank, toggleDirection } from '../lib';
 
 interface State {
   activeIndex: Point;
@@ -130,7 +130,7 @@ export const useGrid = (rows: Cell[][]): [State, Actions] => {
         }
 
         if (config.hasCharacter(character) || character === BLANK || continuesDigraph(options)) {
-          changeCellValue({ x, y }, character);
+          changeCellValue({ x, y }, character, isUnreadBlank(board.rows[y][x], config));
           moveOn(
             { x, y },
             directionRef.current === 'horizontal'
@@ -258,7 +258,8 @@ export const useGrid = (rows: Cell[][]): [State, Actions] => {
 
         if (isCtrl(event) && digraph) {
           event.preventDefault();
-          dispatch(boardSlice.actions.changeCellValue({ x, y, value: digraph }));
+          const isBlank = isUnreadBlank(rowsRef.current[y][x], config);
+          dispatch(boardSlice.actions.changeCellValue({ isBlank, x, y, value: digraph }));
           moveFocus(1);
           return;
         }

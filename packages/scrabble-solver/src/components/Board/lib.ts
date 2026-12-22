@@ -1,5 +1,5 @@
 import { BONUS_WORD } from '@scrabble-solver/constants';
-import { type Board, type BoardWord, type Bonus, type Result } from '@scrabble-solver/types';
+import { type Board, type BoardWord, type Bonus, type Cell, type Config, type Result } from '@scrabble-solver/types';
 
 import { COLOR_BONUS_CHARACTER, COLOR_BONUS_CHARACTER_MULTIPLIER, COLOR_BONUS_WORD } from '@/parameters';
 import { type Direction, type Point } from '@/types';
@@ -150,6 +150,14 @@ export const getWordCells = (board: Board, word: BoardWord): boolean[][] => {
 
 export function isSamePoint(first: Point, second: Point): boolean {
   return first.x === second.x && first.y === second.y;
+}
+
+/**
+ * Blanks read from an image hold a character that is no tile until the user types the letter that they stand for.
+ * They are still blanks then.
+ */
+export function isUnreadBlank({ tile }: Cell, config: Config): boolean {
+  return tile.isBlank && !config.hasCharacter(tile.character);
 }
 
 export function toggleDirection(direction: Direction): Direction {
