@@ -14,17 +14,22 @@ interface DictionaryPayload {
   etag: string;
 }
 
+/** `compact` is a fraction of the size of `full`, but has to be built into a dictionary by the client. */
+type Format = 'compact' | 'full';
+
 interface RequestData {
+  format: Format;
   locale: Locale;
 }
 
 export default withApiLog('download', dictionary);
 
 async function dictionary(request: NextApiRequest, response: NextApiResponse, { ip, getElapsedMs }: ApiContext) {
-  const { locale } = parseRequest(request);
+  const { format, locale } = parseRequest(request);
   const gaddag = await dictionaries.get(locale);
   const encoding = acceptsGzip(request) ? 'gzip' : 'identity';
-  const payload = encoding === 'gzip' ? await getCompressedDictionary(gaddag) : getSerializedDictionary(gaddag);
+  const payload =
+    encoding === 'gzip' ? await getCompressedDictionary(gaddag, format) : getSerializedDictionary(gaddag, format);
 
   sendPayload(request, response, payload, encoding);
 
@@ -40,15 +45,24 @@ async function dictionary(request: NextApiRequest, response: NextApiResponse, { 
 }
 
 function parseRequest(request: NextApiRequest): RequestData {
-  const { locale } = request.query;
+  const { format = 'full', locale } = request.query;
 
   if (!isLocale(locale)) {
     throw new BadRequestError('Invalid "locale" parameter');
   }
 
+  if (!isFormat(format)) {
+    throw new BadRequestError('Invalid "format" parameter');
+  }
+
   return {
+    format,
     locale,
   };
+}
+
+function isFormat(format: unknown): format is Format {
+  return format === 'compact' || format === 'full';
 }
 
 function acceptsGzip(request: NextApiRequest): boolean {
@@ -82,15 +96,22 @@ function acceptsGzip(request: NextApiRequest): boolean {
 
 // Dictionaries rebuild at most daily, so each response variant is produced
 // once and lives exactly as long as the in-memory dictionary it was made from.
-const serializedCache = new WeakMap<Gaddag, DictionaryPayload>();
-const compressedCache = new WeakMap<Gaddag, Promise<DictionaryPayload>>();
+const serializedCaches: Record<Format, WeakMap<Gaddag, DictionaryPayload>> = {
+  compact: new WeakMap(),
+  full: new WeakMap(),
+};
+const compressedCaches: Record<Format, WeakMap<Gaddag, Promise<DictionaryPayload>>> = {
+  compact: new WeakMap(),
+  full: new WeakMap(),
+};
 
-function getSerializedDictionary(gaddag: Gaddag): DictionaryPayload {
+function getSerializedDictionary(gaddag: Gaddag, format: Format): DictionaryPayload {
+  const serializedCache = serializedCaches[format];
   let serialized = serializedCache.get(gaddag);
 
   if (!serialized) {
-    // serialize() returns freshly allocated bytes, so the Buffer wraps them without copying.
-    const bytes = gaddag.serialize();
+    // The bytes are freshly allocated, so the Buffer wraps them without copying.
+    const bytes = serialize(gaddag, format);
     serialized = createPayload(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
     serializedCache.set(gaddag, serialized);
   }
@@ -100,16 +121,21 @@ function getSerializedDictionary(gaddag: Gaddag): DictionaryPayload {
 
 const gzipAsync = promisify(gzip);
 
-function getCompressedDictionary(gaddag: Gaddag): Promise<DictionaryPayload> {
+function getCompressedDictionary(gaddag: Gaddag, format: Format): Promise<DictionaryPayload> {
+  const compressedCache = compressedCaches[format];
   let compressed = compressedCache.get(gaddag);
 
   if (!compressed) {
-    compressed = gzipAsync(gaddag.serialize()).then(createPayload);
+    compressed = gzipAsync(serialize(gaddag, format)).then(createPayload);
     compressedCache.set(gaddag, compressed);
     compressed.catch(() => compressedCache.delete(gaddag));
   }
 
   return compressed;
+}
+
+function serialize(gaddag: Gaddag, format: Format): Uint8Array {
+  return format === 'compact' ? gaddag.serializeCompact() : gaddag.serialize();
 }
 
 function createPayload(body: Buffer): DictionaryPayload {

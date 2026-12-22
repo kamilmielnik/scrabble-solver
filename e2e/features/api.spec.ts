@@ -53,6 +53,17 @@ test.describe('API over HTTP', () => {
       expect(Number(compressed.headers()['content-length'])).toBeLessThan(Number(plain.headers()['content-length']));
     });
 
+    test('sends a much smaller download in the compact format', async ({ request }) => {
+      const compact = await request.get(DICTIONARY_URL, {
+        headers: { 'Accept-Encoding': 'gzip' },
+        params: { format: 'compact' },
+      });
+      const full = await getDictionary(request, 'gzip');
+
+      expect(compact.status()).toBe(200);
+      expect(Number(compact.headers()['content-length'])).toBeLessThan(Number(full.headers()['content-length']) / 5);
+    });
+
     test('answers 304 to a client holding the current dictionary', async ({ request }) => {
       const response = await getDictionary(request, 'gzip');
       const revalidation = await request.get(DICTIONARY_URL, {

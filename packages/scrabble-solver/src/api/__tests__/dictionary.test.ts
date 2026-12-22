@@ -48,6 +48,13 @@ describe('/api/dictionary/[locale]', () => {
     expect(Gaddag.deserialize(new Uint8Array(response.body as Buffer)).has('cat')).toBe(true);
   });
 
+  it('rejects an unknown format with 400', async () => {
+    const response = await download({ format: 'tiny' });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body).toEqual({ error: 'Bad request', message: 'Invalid "format" parameter' });
+  });
+
   it('allows a 50 MB response', () => {
     expect(config.api.responseLimit).toBe('50mb');
   });
@@ -149,6 +156,41 @@ describe('/api/dictionary/[locale]', () => {
       get.mockImplementation(() => Promise.resolve(Gaddag.fromArray(['dog'])));
 
       expect((await download({ ifNoneMatch: etag })).statusCode).toBe(200);
+    });
+  });
+
+  describe('compact format', () => {
+    it.each([['gzip'], ['identity']])('serves it as %s', async (acceptEncoding) => {
+      const response = await download({ acceptEncoding, format: 'compact' });
+      const body = response.body as Buffer;
+      const bytes = acceptEncoding === 'gzip' ? gunzipSync(body) : body;
+
+      expect(response.statusCode).toBe(200);
+      expect(Gaddag.deserializeCompact(new Uint8Array(bytes)).has('cat')).toBe(true);
+    });
+
+    it('answers 304 to a client holding it', async () => {
+      const { headers } = await download({ acceptEncoding: 'gzip', format: 'compact' });
+      const ifNoneMatch = headers.ETag as string;
+
+      const response = await download({ acceptEncoding: 'gzip', format: 'compact', ifNoneMatch });
+
+      expect(response.statusCode).toBe(304);
+    });
+
+    it.each([['gzip'], ['identity']])('is told apart from the full one as %s', async (acceptEncoding) => {
+      const gaddag = Gaddag.fromArray(['cat']);
+      get.mockImplementation(() => Promise.resolve(gaddag));
+      const full = await download({ acceptEncoding });
+
+      const response = await download({
+        acceptEncoding,
+        format: 'compact',
+        ifNoneMatch: full.headers.ETag as string,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers.ETag).not.toBe(full.headers.ETag);
     });
   });
 
@@ -257,6 +299,7 @@ describe('/api/dictionary/[locale]', () => {
 interface DownloadOptions {
   acceptEncoding?: string[] | string;
   cacheControl?: string;
+  format?: string;
   ifNoneMatch?: string;
   locale?: string;
 }
@@ -266,7 +309,13 @@ async function getEtag(acceptEncoding?: string): Promise<string> {
   return response.headers.ETag as string;
 }
 
-async function download({ acceptEncoding, cacheControl, ifNoneMatch, locale = Locale.EN_US }: DownloadOptions = {}) {
+async function download({
+  acceptEncoding,
+  cacheControl,
+  format,
+  ifNoneMatch,
+  locale = Locale.EN_US,
+}: DownloadOptions = {}) {
   const response = createApiResponse();
   const headers = {
     'accept-encoding': acceptEncoding,
@@ -274,7 +323,7 @@ async function download({ acceptEncoding, cacheControl, ifNoneMatch, locale = Lo
     'if-none-match': ifNoneMatch,
   };
 
-  await handler(createApiRequest({ headers: headers as never, method: 'GET', query: { locale } }), response);
+  await handler(createApiRequest({ headers: headers as never, method: 'GET', query: { format, locale } }), response);
 
   return response;
 }
