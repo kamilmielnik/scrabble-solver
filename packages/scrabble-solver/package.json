@@ -90,7 +90,7 @@
   },
   "dependencies": {
     "@floating-ui/react": "0.27.20",
-    "@kamilmielnik/gaddag": "4.0.0",
+    "@kamilmielnik/gaddag": "5.0.0",
     "@reduxjs/toolkit": "2.16.0",
     "@scrabble-solver/configs": "2.19.0",
     "@scrabble-solver/constants": "2.19.0",
