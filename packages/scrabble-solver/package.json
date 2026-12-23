@@ -91,7 +91,7 @@
   "dependencies": {
     "@floating-ui/react": "0.27.20",
     "@kamilmielnik/gaddag": "5.0.0",
-    "@reduxjs/toolkit": "2.16.0",
+    "@reduxjs/toolkit": "2.17.0",
     "@scrabble-solver/configs": "2.19.2",
     "@scrabble-solver/constants": "2.19.2",
     "@scrabble-solver/dictionaries": "2.19.2",
@@ -112,7 +112,7 @@
     "redux-saga": "1.6.0",
     "store2": "2.14.4",
     "tabbable": "6.5.3",
-    "use-debounce": "10.1.1",
+    "use-debounce": "10.1.2",
     "workbox-expiration": "7.4.1",
     "workbox-window": "7.4.1"
   },
