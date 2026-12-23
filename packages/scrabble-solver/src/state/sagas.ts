@@ -84,10 +84,11 @@ function* onCellValueChange({ payload }: PayloadAction<{ value: string; x: numbe
  */
 function* onBoardImageSubmit({ payload: image }: PayloadAction<Blob>): AnyGenerator {
   const config = yield select(selectConfig);
+  const controller = new AbortController();
 
   try {
     const { board } = yield race({
-      board: call(readBoard, image, config),
+      board: call(readBoard, image, config, controller.signal),
       cancel: take([reset.type, settingsSlice.actions.changeGame.type, settingsSlice.actions.changeLocale.type]),
     });
 
@@ -102,6 +103,9 @@ function* onBoardImageSubmit({ payload: image }: PayloadAction<Blob>): AnyGenera
   } catch (error) {
     const reason = error instanceof BoardImageError ? error.reason : 'failed';
     yield put(boardImageSlice.actions.submitFailure(reason));
+  } finally {
+    // Also runs when the next image cancels this saga. It does nothing if the image was read
+    controller.abort();
   }
 }
 

@@ -44,7 +44,9 @@ const idle = {
 };
 
 const { BoardImageError }: typeof boardImageErrorModule = await import('../board-reader/BoardImageError');
-const readBoard = mock((_image: Blob, _config: unknown): Promise<Board> => Promise.resolve(Board.create(15, 15)));
+const readBoard = mock((_image: Blob, _config: unknown, _signal: AbortSignal): Promise<Board> =>
+  Promise.resolve(Board.create(15, 15)),
+);
 
 await mock.module('@/sdk', () => sdk);
 await mock.module('@/board-reader', () => ({ BoardImageError, readBoard }));
@@ -163,7 +165,7 @@ describe('filling the board from an image', () => {
     expect(store.getState().boardImage.isLoading).toBe(true);
     await flushMicrotasks();
 
-    expect(readBoard).toHaveBeenCalledWith(image, getConfig(Game.Scrabble, Locale.EN_US));
+    expect(readBoard).toHaveBeenCalledWith(image, getConfig(Game.Scrabble, Locale.EN_US), expect.any(AbortSignal));
     expect(store.getState()).toMatchObject({
       boardImage: { error: undefined, isLoading: false },
       cellFilters: [],
@@ -197,6 +199,8 @@ describe('filling the board from an image', () => {
 
     store.dispatch(boardImageSlice.actions.submit(image));
     store.dispatch(boardImageSlice.actions.submit(image));
+
+    expect(readBoard.mock.calls.map(([, , signal]) => signal.aborted)).toEqual([true, false]);
     await flushMicrotasks();
     first.resolve(Board.create(15, 15));
     await flushMicrotasks();
@@ -215,6 +219,8 @@ describe('filling the board from an image', () => {
 
     store.dispatch(boardImageSlice.actions.submit(image));
     store.dispatch(createAction());
+
+    expect(readBoard.mock.calls[0][2].aborted).toBe(true);
     deferred.resolve(board);
     await flushMicrotasks();
 

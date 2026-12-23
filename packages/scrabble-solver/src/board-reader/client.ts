@@ -13,13 +13,23 @@ let nextId = 0;
 const pending = new Map<number, (response: BoardReaderResponse) => void>();
 
 /**
- * Resolves to nothing if there is no board in the image.
+ * Resolves to nothing if there is no board in the image. The worker reads one image at a time and cannot be interrupted,
+ * so aborting terminates it. Otherwise the next image would wait for the aborted one, or fail when that one times out.
  */
-export async function recognizeInWorker(image: Pixels, alphabet: string[]): Promise<RecognizedCell[][] | undefined> {
+export async function recognizeInWorker(
+  image: Pixels,
+  alphabet: string[],
+  signal: AbortSignal,
+): Promise<RecognizedCell[][] | undefined> {
+  if (signal.aborted) {
+    throw new BoardImageError('failed');
+  }
+
+  signal.addEventListener('abort', discardWorker);
   const response = await request({ alphabet, id: ++nextId, image });
+  signal.removeEventListener('abort', discardWorker);
 
   if (response.outcome === 'failed') {
-    discardWorker();
     throw new BoardImageError('failed');
   }
 
@@ -28,7 +38,7 @@ export async function recognizeInWorker(image: Pixels, alphabet: string[]): Prom
 
 function request(message: BoardReaderRequest): Promise<BoardReaderResponse> {
   return new Promise((resolve) => {
-    const timeout = setTimeout(() => settle({ id: message.id, outcome: 'failed' }), REQUEST_TIMEOUT);
+    const timeout = setTimeout(discardWorker, REQUEST_TIMEOUT);
 
     pending.set(message.id, (response) => {
       clearTimeout(timeout);
@@ -42,7 +52,13 @@ function request(message: BoardReaderRequest): Promise<BoardReaderResponse> {
 function getWorker(): Worker {
   if (!worker) {
     worker = new Worker(new URL('./index.worker.ts', import.meta.url));
-    worker.addEventListener('message', ({ data }: MessageEvent<BoardReaderResponse>) => settle(data));
+    worker.addEventListener('message', ({ data }: MessageEvent<BoardReaderResponse>) => {
+      if (data.outcome === 'failed') {
+        discardWorker();
+      } else {
+        settle(data);
+      }
+    });
     worker.addEventListener('error', discardWorker);
   }
 

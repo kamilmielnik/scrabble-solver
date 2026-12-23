@@ -34,7 +34,9 @@ const globals = { clearTimeout, setTimeout, Worker: globalThis.Worker };
 const cells: RecognizedCell[][] = [[{ confidence: 1, isUsedBlank: false, value: 'A' }]];
 
 Object.assign(globalThis, {
-  clearTimeout: () => undefined,
+  clearTimeout: (id: number) => {
+    timeouts[id - 1] = () => undefined;
+  },
   setTimeout: (callback: () => void) => timeouts.push(callback),
   Worker: FakeWorker,
 });
@@ -88,10 +90,42 @@ describe('recognizeInWorker', () => {
     expect(await readReason(result)).toBe('failed');
     expect(workers.at(-1)!.isTerminated).toBe(true);
   });
+
+  it('starts the next image in a new worker after an abort, and the aborted one cannot fail it', async () => {
+    const controller = new AbortController();
+    const aborted = recognize(controller.signal);
+    const abortedWorker = workers.at(-1)!;
+    const abortedTimeoutIndex = timeouts.length - 1;
+    controller.abort();
+    const next = recognize();
+    const worker = workers.at(-1)!;
+    timeouts[abortedTimeoutIndex]();
+
+    expect(await readReason(aborted)).toBe('failed');
+    expect(abortedWorker.isTerminated).toBe(true);
+    expect(worker).not.toBe(abortedWorker);
+    respond(worker, 0, { cells, outcome: 'answered' });
+    expect(await next).toEqual(cells);
+    expect(worker.isTerminated).toBe(false);
+  });
+
+  it('keeps the worker when an image is aborted before or after it needs one', async () => {
+    const controller = new AbortController();
+    const result = recognize(controller.signal);
+    const worker = workers.at(-1)!;
+    respond(worker, worker.posted.length - 1, { cells, outcome: 'answered' });
+    await result;
+    const postedCount = worker.posted.length;
+    controller.abort();
+
+    expect(await readReason(recognize(controller.signal))).toBe('failed');
+    expect(worker.posted).toHaveLength(postedCount);
+    expect(worker.isTerminated).toBe(false);
+  });
 });
 
-function recognize() {
-  return recognizeInWorker({ data: new Uint8ClampedArray(4), height: 1, width: 1 }, ['A']);
+function recognize(signal = new AbortController().signal) {
+  return recognizeInWorker({ data: new Uint8ClampedArray(4), height: 1, width: 1 }, ['A'], signal);
 }
 
 function respond(
