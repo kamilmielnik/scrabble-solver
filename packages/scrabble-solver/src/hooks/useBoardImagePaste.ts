@@ -13,9 +13,10 @@ export const useBoardImagePaste = () => {
 
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
-      const image = Array.from(event.clipboardData?.files ?? []).find(({ type }) => type.startsWith('image/'));
+      const files = Array.from(event.clipboardData?.files ?? []);
+      const image = files.find(({ type }) => type.startsWith('image/'));
 
-      if (!image || isTextPaste(event, image)) {
+      if (!image || isTextPaste(event, files)) {
         return;
       }
 
@@ -35,9 +36,25 @@ export const useBoardImagePaste = () => {
 };
 
 /**
- * Office apps copy text together with its picture, and file managers copy a file together with its name.
+ * Office apps copy text together with its picture. File managers copy files together with their names, paths or URLs,
+ * one in a line, which are no text to type.
  */
-function isTextPaste({ clipboardData, target }: ClipboardEvent, image: File): boolean {
+function isTextPaste({ clipboardData, target }: ClipboardEvent, files: File[]): boolean {
   const text = clipboardData?.getData('text/plain').trim() ?? '';
-  return target instanceof HTMLInputElement && text !== '' && text !== image.name;
+  const lines = text.split(/[\r\n]+/);
+  const namesFile = lines.some((line) => files.some(({ name }) => isReferenceTo(line.trim(), name)));
+
+  return target instanceof HTMLInputElement && text !== '' && !namesFile;
+}
+
+function isReferenceTo(text: string, fileName: string): boolean {
+  return [text, decodeUrl(text)].some((path) => path.split(/[/\\]/).at(-1) === fileName);
+}
+
+function decodeUrl(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
 }

@@ -42,12 +42,20 @@ describe('useBoardImagePaste', () => {
     expect(readSubmitted()).toEqual([IMAGE]);
   });
 
-  it('takes a copied file for an image, although its name comes as text', () => {
-    const { input, readSubmitted } = setup();
+  it.each([
+    ['its name', 'my board.png', 'my board.png'],
+    ['its path', 'my board.png', '/home/user/my board.png'],
+    ['its Windows path', 'my board.png', String.raw`C:\Users\user\my board.png`],
+    ['its URL', 'my board.png', 'file:///home/user/my%20board.png'],
+    ['a name that is no valid URL', '100%.png', '100%.png'],
+    ['the names of all copied files', 'my board.png', 'notes.txt\r\nmy board.png'],
+  ])('takes a copied file for an image, although %s comes as text', (_name, fileName, text) => {
+    const { input, onPaste, readSubmitted } = setup();
+    const image = new File(['image'], fileName, { type: 'image/png' });
 
-    paste(input, [IMAGE], IMAGE.name);
-
-    expect(readSubmitted()).toEqual([IMAGE]);
+    expect(paste(input, [new File([''], 'notes.txt', { type: 'text/plain' }), image], text)).toBe(false);
+    expect(readSubmitted()).toEqual([image]);
+    expect(onPaste).not.toHaveBeenCalled();
   });
 
   it('ignores images in a language whose letters cannot be read, but keeps the tile', () => {
