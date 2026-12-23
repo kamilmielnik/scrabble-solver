@@ -28,7 +28,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  // Buttons keep their size when the icon has another one, for example when it turns into a spinner
   width: var(--square-button--size);
   height: var(--square-button--size);
 }
