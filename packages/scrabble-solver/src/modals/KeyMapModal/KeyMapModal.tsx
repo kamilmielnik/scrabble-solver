@@ -47,18 +47,18 @@ const KeyMapModalBase: FunctionComponent<Props> = ({ className, isOpen, onClose 
       </Modal.Section>
 
       <Modal.Section label={translate('keyMap.board')} title={translate('keyMap.board')}>
-        {LOCALE_FEATURES[config.locale].boardImages && (
-          <Mapping
-            description={translate('keyMap.board.paste-image')}
-            mapping={[[<Ctrl key="ctrl" />, <Key key="v">V</Key>]]}
-          />
-        )}
         <Mapping description={translate('keyMap.board.toggle-direction')} mapping={[<Arrows key="arrows" />]} />
         <Mapping description={translate('keyMap.board.toggle-blank')} mapping={[<Space key="space" />]} />
         <Mapping
           description={translate('keyMap.board.toggle-cell-filter')}
           mapping={[[<Ctrl key="ctrl" />, <Key key="g">G</Key>]]}
         />
+        {LOCALE_FEATURES[config.locale].boardImages && (
+          <Mapping
+            description={translate('keyMap.board.paste-image')}
+            mapping={[[<Ctrl key="ctrl" />, <Key key="v">V</Key>]]}
+          />
+        )}
       </Modal.Section>
 
       <Modal.Section label={translate('keyMap.rack')} title={translate('keyMap.rack')}>
