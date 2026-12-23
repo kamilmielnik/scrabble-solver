@@ -78,10 +78,6 @@ function* onCellValueChange({ payload }: PayloadAction<{ value: string; x: numbe
   yield put(verifySlice.actions.submit());
 }
 
-/**
- * The rack stays, because images show only the board. Changing the game or the language while an image is read cancels
- * it, because the image is read with the size and the tiles of the previous one.
- */
 function* onBoardImageSubmit({ payload: image }: PayloadAction<Blob>): AnyGenerator {
   const config = yield select(selectConfig);
   const controller = new AbortController();
@@ -104,7 +100,6 @@ function* onBoardImageSubmit({ payload: image }: PayloadAction<Blob>): AnyGenera
     const reason = error instanceof BoardImageError ? error.reason : 'failed';
     yield put(boardImageSlice.actions.submitFailure(reason));
   } finally {
-    // Also runs when the next image cancels this saga. It does nothing if the image was read
     controller.abort();
   }
 }

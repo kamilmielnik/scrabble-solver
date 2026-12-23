@@ -33,7 +33,6 @@ export const boardImageSlice = createSlice({
       .addCase(boardSlice.actions.changeCellValue, (state) => {
         return state.error || state.isPartial ? { ...state, error: undefined, isPartial: false } : state;
       })
-      // They cancel the image that is being read, see `onBoardImageSubmit` in `sagas.ts`
       .addCase(reset, () => boardImageInitialState)
       .addCase(settingsSlice.actions.changeGame, () => boardImageInitialState)
       .addCase(settingsSlice.actions.changeLocale, () => boardImageInitialState);
