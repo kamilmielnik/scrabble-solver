@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'bun:test';
 
 import { findUsedBlanks } from './findUsedBlanks';
+import { type Color } from './separateBlanks';
 
 const BLANK_INDEX = 0;
 const EMPTY_INDEX = 1;
+
+const GRAY = [0.4, 0.4, 0.4];
+const GREEN = [-0.2, 0.2, -0.2];
+const YELLOW = [0.5, 0.3, -0.2];
+
+interface Letter {
+  color: Color;
+  probabilities: number[];
+  usedBlankScore: number;
+}
 
 describe('findUsedBlanks', () => {
   it('finds letters that look like used blanks', () => {
@@ -13,8 +24,8 @@ describe('findUsedBlanks', () => {
   });
 
   it('ignores cells without a letter', () => {
-    const empty = { probabilities: [0.1, 0.8, 0.1], usedBlankScore: 5 };
-    const blank = { probabilities: [0.8, 0.1, 0.1], usedBlankScore: 5 };
+    const empty = { color: GRAY, probabilities: [0.1, 0.8, 0.1], usedBlankScore: 5 };
+    const blank = { color: GRAY, probabilities: [0.8, 0.1, 0.1], usedBlankScore: 5 };
 
     expect(find([empty, blank, ...createLetters(0, 5)])).toEqual([]);
   });
@@ -36,6 +47,19 @@ describe('findUsedBlanks', () => {
     expect(find([...createLetters(2, 0), ...unsure])).toEqual([]);
   });
 
+  it('finds gray letters among colorful ones when the game shows no points', () => {
+    const colorful = [...paint(createLetters(6, 0), YELLOW), ...paint(createLetters(6, 0), GREEN)];
+    const gray = paint(createLetters(2, 0), GRAY);
+
+    expect(find([...colorful, ...gray])).toEqual(gray);
+  });
+
+  it('does not take gray letters for used blanks when the game shows points, or when all or many letters are gray', () => {
+    expect(find([...paint(createLetters(0, 8), YELLOW), ...paint(createLetters(0, 1), GRAY)])).toEqual([]);
+    expect(find(paint(createLetters(12, 0), GRAY))).toEqual([]);
+    expect(find([...paint(createLetters(7, 0), YELLOW), ...paint(createLetters(5, 0), GRAY)])).toEqual([]);
+  });
+
   it('finds two on a board with a few tiles', () => {
     const letters = createLetters(2, 1);
 
@@ -43,13 +67,18 @@ describe('findUsedBlanks', () => {
   });
 });
 
-function find(cells: { probabilities: number[]; usedBlankScore: number }[]) {
+function find(cells: Letter[]) {
   return Array.from(findUsedBlanks(cells, { blankIndex: BLANK_INDEX, emptyIndex: EMPTY_INDEX }));
 }
 
-function createLetters(usedBlanks: number, others: number) {
+function createLetters(usedBlanks: number, others: number): Letter[] {
   return Array.from({ length: usedBlanks + others }, (_, index) => ({
+    color: YELLOW,
     probabilities: [0, 0, 1],
     usedBlankScore: index < usedBlanks ? 8 : -8,
   }));
+}
+
+function paint(letters: Letter[], color: Color): Letter[] {
+  return letters.map((letter) => ({ ...letter, color }));
 }
