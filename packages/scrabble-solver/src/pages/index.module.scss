@@ -8,11 +8,10 @@
   width: 100%;
   display: flex;
   align-items: flex-start;
-  gap: var(--spacing--m);
+  gap: var(--spacing--l);
   padding: var(--nav--padding);
 }
 
-// The logo shrinks on phones that are too narrow for it and the buttons
 .navLogo {
   display: flex;
   flex: 1;
