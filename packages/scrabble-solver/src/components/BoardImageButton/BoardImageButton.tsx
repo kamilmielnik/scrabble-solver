@@ -1,7 +1,7 @@
 import { type ChangeEvent, type FunctionComponent, useCallback, useRef } from 'react';
 import { useDispatch } from 'react-redux';
 
-import ImageFill from '@/icons/ImageFill.svg';
+import CameraFill from '@/icons/CameraFill.svg';
 import { boardImageSlice, selectBoardImageIsLoading, useTranslate, useTypedSelector } from '@/state';
 
 import { IconButton } from '../IconButton';
@@ -39,7 +39,7 @@ export const BoardImageButton: FunctionComponent<Props> = ({ className }) => {
         aria-busy={isLoading}
         aria-label={translate('board-image')}
         className={className}
-        Icon={isLoading ? Spinner : ImageFill}
+        Icon={isLoading ? Spinner : CameraFill}
         tooltip={translate('board-image')}
         onClick={handleClick}
       />
