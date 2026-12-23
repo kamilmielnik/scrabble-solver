@@ -12,7 +12,8 @@ const INACTIVE_COLOR = 'rgb(205, 205, 205)';
 test.describe('Filling the board from an image', () => {
   test.beforeEach(async ({ page }) => {
     await Lib.preferKeyboardInput(page);
-    await Lib.visitIndex(page);
+    // An image picked before hydration is lost, because nothing listens to the input yet
+    await Lib.visitIndexUntilIdle(page);
   });
 
   test('reads an uploaded image, keeps the rack, and solves', async ({ page }) => {
