@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 
+import { createDeferred, flushMicrotasks } from '../test/async';
+
 import type * as boardModelsModule from './boardModels';
 
 const CELLS_URL = 'https://scrabble-solver.org/_next/static/media/cells.4f780046.bin';
@@ -66,6 +68,20 @@ describe('respondWithBoardModel', () => {
     await load(NEW_CELLS_URL);
 
     expect(Array.from(entries.keys()).sort()).toEqual([NEW_CELLS_URL, LOCATOR_URL].sort());
+  });
+
+  it('keeps a model that two tabs download at the same time', async () => {
+    const slowDownload = createDeferred<Response>();
+    respond = () => slowDownload.promise;
+    const second = load(CELLS_URL);
+    await flushMicrotasks();
+    respond = () => Promise.resolve(new Response('model'));
+    await load(CELLS_URL);
+    slowDownload.resolve(new Response('model'));
+    await second;
+
+    expect(downloads).toHaveLength(2);
+    expect(Array.from(entries.keys())).toEqual([CELLS_URL]);
   });
 
   it('does not save a failed response', async () => {

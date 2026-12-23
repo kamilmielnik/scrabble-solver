@@ -38,7 +38,8 @@ export async function respondWithBoardModel({ event, request }: RequestDetails):
 
 async function saveBoardModel(cache: Cache, url: string, response: Response): Promise<void> {
   const savedRequests = await cache.keys();
-  const outdatedRequests = savedRequests.filter((saved) => getName(saved.url) === getName(url));
+  // Another tab could have saved this very model in the meantime
+  const outdatedRequests = savedRequests.filter((saved) => saved.url !== url && getName(saved.url) === getName(url));
 
   await cache.put(url, response);
   await Promise.all(outdatedRequests.map((saved) => cache.delete(saved)));
