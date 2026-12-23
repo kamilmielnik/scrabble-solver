@@ -20,6 +20,8 @@ export interface Grid {
 
 export interface RecognizedCell {
   confidence: number;
+  /** Whether the letter is on a used blank. Only games mark them, on real tiles a used blank is a `BLANK_TILE`. */
+  isUsedBlank: boolean;
   /** An uppercase tile, `EMPTY` or `BLANK_TILE`. */
   value: string;
 }

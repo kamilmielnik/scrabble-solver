@@ -1,6 +1,6 @@
 /* eslint-disable max-lines */
 
-import { type Homography, fitHomography, invert, transform } from './homography';
+import { type Homography, fitHomography, invert, multiply, transform } from './homography';
 import { type NeuralNetwork } from './NeuralNetwork';
 import { sample, shrink } from './sampling';
 import { type Coordinates, type Corners, type Grid, type Pixels } from './types';
@@ -16,13 +16,26 @@ const OUTPUT_AREA = OUTPUT_SIZE * OUTPUT_SIZE;
 const VIEW_MARGIN = 0.1;
 const STRAIGHTENING_ROUNDS = 2;
 
-const MIN_CELLS = 8;
+const MIN_CELLS = 7;
 const MAX_CELLS = 28;
 
 const FITTING_ROUNDS = 6;
 const MIN_FITTING_POINTS = 50;
 /** Points further than about this many cells away from the grid barely influence it. */
 const FITTING_TOLERANCE = 0.12;
+
+/** A better fit than this does not need another try. */
+const GOOD_ERROR = 0.04;
+/** The difference between two sizes of cells to try. */
+const CELLS_PER_VIEW_STEP = 0.1;
+/** Boards fill the view without its margins, so whole views have room for more cells than boards have. */
+const CELLS_PER_VIEW_STEPS = Math.ceil((MAX_CELLS / (1 - 2 * VIEW_MARGIN) - MIN_CELLS) / CELLS_PER_VIEW_STEP);
+
+/**
+ * A row or a column cut by the edge of the image belongs to the board when most of it is visible, and the network sees
+ * its cells clearly where they should be. Frames and coordinates have at least twice the error.
+ */
+const CUT_LINE = { maxError: 0.06, maxVisible: 0.95, minStrength: 0.7, minVisible: 0.6 };
 
 const UNIT_SQUARE: Corners = [
   [0, 0],
@@ -33,12 +46,35 @@ const UNIT_SQUARE: Corners = [
 
 /** The first 4 outputs say how much each point looks like each corner of the board. */
 const CORNER_OUTPUTS = [0, 1, 2, 3];
+/** Whether each point is on the board. */
+const MASK_OUTPUT = 4;
 /**
  * How far through its cell each point is, from its left (top) side to the right (bottom) one, as an angle:
  * the output has its cosine, and the next one its sine.
  */
 const PHASE_X_OUTPUT = 5;
 const PHASE_Y_OUTPUT = 7;
+
+/** A part of the grid, in cells. */
+interface Area {
+  bottom: number;
+  left: number;
+  right: number;
+  top: number;
+}
+
+interface LocatedGrid extends Grid {
+  output: Float32Array;
+  /** From the view that the network saw to the image. */
+  toImage: Homography;
+}
+
+interface Phase {
+  cosine: number;
+  /** Along one axis, as a part of the view. */
+  position: number;
+  sine: number;
+}
 
 /**
  * Finds the corners of the board and how many cells it has. It always finds something: `error` tells whether it is
@@ -62,13 +98,130 @@ export function locateBoard(network: NeuralNetwork, image: Pixels): Grid {
   const columns = countCells(output, toUnitSquare, 'x');
   const rows = countCells(output, toUnitSquare, 'y');
   const fitted = fitGrid(output, viewCorners, columns, rows);
-
-  return {
+  const grid = {
     columns,
     corners: fitted.corners.map(([x, y]) => transform(toImage, x, y)) as Corners,
     error: fitted.error,
+    output,
     rows,
+    toImage,
   };
+
+  if (grid.error < GOOD_ERROR) {
+    return addCutLines(image, grid);
+  }
+
+  const straightGrid = locateStraightBoard(network, image, corners);
+  return addCutLines(image, straightGrid && straightGrid.error < grid.error ? straightGrid : grid);
+}
+
+/**
+ * Finds a board that is neither turned nor seen at an angle, as on every screenshot. When a screenshot shows only
+ * a part of the board, its corners are hard to tell. But without perspective, the size of cells and the position
+ * of the lines between them follow from the phases alone, and the corners only have to be right to half a cell.
+ */
+function locateStraightBoard(network: NeuralNetwork, image: Pixels, corners: Corners): LocatedGrid | null {
+  const [topLeft, topRight, bottomRight, bottomLeft] = corners;
+  const left = (topLeft[0] + bottomLeft[0]) / 2;
+  const right = (topRight[0] + bottomRight[0]) / 2;
+  const top = (topLeft[1] + topRight[1]) / 2;
+  const bottom = (bottomLeft[1] + bottomRight[1]) / 2;
+
+  if (right <= left || bottom <= top) {
+    return null;
+  }
+
+  const toImage = getStraightenedView([
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom],
+  ]);
+  const output = look(network, image, toImage);
+  const viewCorners = findCorners(output, [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  const columns = fitLines(output, 'x', [viewCorners[0][0], viewCorners[3][0]], [viewCorners[1][0], viewCorners[2][0]]);
+  const rows = fitLines(output, 'y', [viewCorners[0][1], viewCorners[1][1]], [viewCorners[3][1], viewCorners[2][1]]);
+
+  if (Math.min(columns.count, rows.count) < MIN_CELLS || Math.max(columns.count, rows.count) > MAX_CELLS) {
+    return null;
+  }
+
+  const straightCorners: Corners = [
+    [columns.start, rows.start],
+    [columns.end, rows.start],
+    [columns.end, rows.end],
+    [columns.start, rows.end],
+  ];
+  const toGrid = fitHomography(straightCorners, getGridCorners(columns.count, rows.count));
+  const points = getFittingPoints(output, toGrid, columns.count, rows.count);
+
+  return {
+    columns: columns.count,
+    corners: straightCorners.map(([x, y]) => transform(toImage, x, y)) as Corners,
+    error: points.reduce((sum, { distance }) => sum + distance, 0) / points.length,
+    output,
+    rows: rows.count,
+    toImage,
+  };
+}
+
+/** Adds rows and columns that the edge of the image cuts, but leaves mostly visible. */
+function addCutLines(image: Pixels, { columns, corners, error, output, rows, toImage }: LocatedGrid): Grid {
+  const gridToImage = fitHomography(getGridCorners(columns, rows), corners);
+  const viewToGrid = multiply(invert(gridToImage), toImage);
+  const isCutLine = (area: Area) => isCutByImage(image, gridToImage, area) && hasClearCells(output, viewToGrid, area);
+
+  const left = isCutLine({ bottom: rows, left: -1, right: 0, top: 0 }) ? -1 : 0;
+  const right = isCutLine({ bottom: rows, left: columns, right: columns + 1, top: 0 }) ? columns + 1 : columns;
+  const top = isCutLine({ bottom: 0, left: 0, right: columns, top: -1 }) ? -1 : 0;
+  const bottom = isCutLine({ bottom: rows + 1, left: 0, right: columns, top: rows }) ? rows + 1 : rows;
+  const extendedCorners: Corners = [
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom],
+  ];
+
+  return {
+    columns: right - left,
+    corners: extendedCorners.map(([x, y]) => transform(gridToImage, x, y)) as Corners,
+    error,
+    rows: bottom - top,
+  };
+}
+
+function isCutByImage(image: Pixels, gridToImage: Homography, { bottom, left, right, top }: Area): boolean {
+  const steps = Array.from({ length: 20 }, (_, index) => (index + 0.5) / 20);
+  const positions = steps.flatMap((stepX) => {
+    return steps.map((stepY) => transform(gridToImage, left + stepX * (right - left), top + stepY * (bottom - top)));
+  });
+  const visible = positions.filter(([x, y]) => x >= 0 && y >= 0 && x < image.width && y < image.height);
+  const visibleShare = visible.length / positions.length;
+
+  return visibleShare >= CUT_LINE.minVisible && visibleShare <= CUT_LINE.maxVisible;
+}
+
+function hasClearCells(output: Float32Array, viewToGrid: Homography, { bottom, left, right, top }: Area): boolean {
+  let error = 0;
+  let strength = 0;
+  let count = 0;
+
+  for (let y = 0; y < OUTPUT_SIZE; ++y) {
+    for (let x = 0; x < OUTPUT_SIZE; ++x) {
+      const [column, row] = transform(viewToGrid, toViewPosition(x), toViewPosition(y));
+
+      if (column >= left && column <= right && row >= top && row <= bottom) {
+        const phaseX = readPhase(output, PHASE_X_OUTPUT, y * OUTPUT_SIZE + x);
+        const phaseY = readPhase(output, PHASE_Y_OUTPUT, y * OUTPUT_SIZE + x);
+        const pointStrength = phaseX.strength * phaseY.strength;
+        error += pointStrength * Math.hypot(wrap(phaseX.position - column), wrap(phaseY.position - row));
+        strength += pointStrength;
+        ++count;
+      }
+    }
+  }
+
+  return count > 0 && error / strength <= CUT_LINE.maxError && strength / count >= CUT_LINE.minStrength;
 }
 
 export function getGridCorners(columns: number, rows: number): Corners {
@@ -186,6 +339,63 @@ function getPhaseChanges(output: Float32Array, toUnitSquare: Homography, axis: '
   }
 
   return changes;
+}
+
+/** Finds evenly spaced lines between cells along one axis. The first and the last one are the closest to the corners. */
+function fitLines(output: Float32Array, axis: 'x' | 'y', starts: number[], ends: number[]) {
+  const points = getPhases(output, axis);
+  let best = { cellsPerView: MIN_CELLS, phase: 0, score: -Infinity };
+
+  for (let index = 0; index <= CELLS_PER_VIEW_STEPS; ++index) {
+    const cellsPerView = MIN_CELLS + index * CELLS_PER_VIEW_STEP;
+    const { phase, score } = matchPhases(points, cellsPerView);
+
+    if (score > best.score) {
+      best = { cellsPerView, phase, score };
+    }
+  }
+
+  const toLine = (position: number) => Math.round((best.cellsPerView * position) / VIEW_SIZE + best.phase);
+  const toPosition = (line: number) => ((line - best.phase) * VIEW_SIZE) / best.cellsPerView;
+  const start = toLine((starts[0] + starts[1]) / 2);
+  const end = toLine((ends[0] + ends[1]) / 2);
+
+  return { count: end - start, end: toPosition(end), start: toPosition(start) };
+}
+
+function getPhases(output: Float32Array, axis: 'x' | 'y'): Phase[] {
+  const phaseOutput = axis === 'x' ? PHASE_X_OUTPUT : PHASE_Y_OUTPUT;
+  const phases: Phase[] = [];
+
+  for (let y = 0; y < OUTPUT_SIZE; y += 2) {
+    for (let x = 0; x < OUTPUT_SIZE; x += 2) {
+      const index = y * OUTPUT_SIZE + x;
+
+      if (output[MASK_OUTPUT * OUTPUT_AREA + index] > 0) {
+        phases.push({
+          cosine: output[phaseOutput * OUTPUT_AREA + index],
+          position: toViewPosition(axis === 'x' ? x : y) / VIEW_SIZE,
+          sine: output[(phaseOutput + 1) * OUTPUT_AREA + index],
+        });
+      }
+    }
+  }
+
+  return phases;
+}
+
+/** Tells how well cells of the given size explain the phases, and how far through its cell the view starts. */
+function matchPhases(phases: Phase[], cellsPerView: number) {
+  let real = 0;
+  let imaginary = 0;
+
+  for (const { cosine, position, sine } of phases) {
+    const angle = 2 * Math.PI * cellsPerView * position;
+    real += cosine * Math.cos(angle) + sine * Math.sin(angle);
+    imaginary += sine * Math.cos(angle) - cosine * Math.sin(angle);
+  }
+
+  return { phase: Math.atan2(imaginary, real) / (2 * Math.PI), score: Math.hypot(real, imaginary) };
 }
 
 /** Fits the grid to the phase of hundreds of points, which is far more precise than the 4 corners. */

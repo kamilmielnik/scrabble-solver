@@ -31,7 +31,7 @@ class FakeWorker {
 const workers: FakeWorker[] = [];
 let timeouts: (() => void)[] = [];
 const globals = { clearTimeout, setTimeout, Worker: globalThis.Worker };
-const cells: RecognizedCell[][] = [[{ confidence: 1, value: 'A' }]];
+const cells: RecognizedCell[][] = [[{ confidence: 1, isUsedBlank: false, value: 'A' }]];
 
 Object.assign(globalThis, {
   clearTimeout: () => undefined,

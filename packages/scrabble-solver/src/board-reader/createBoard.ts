@@ -20,7 +20,7 @@ export function createBoard(cells: RecognizedCell[][], config: Config): Board {
   tiles.set(BLANK_TILE, getBlankPlaceholder(config));
 
   cells.forEach((row, rowIndex) => {
-    row.forEach(({ value }, columnIndex) => {
+    row.forEach(({ isUsedBlank, value }, columnIndex) => {
       if (value === EMPTY) {
         return;
       }
@@ -33,9 +33,8 @@ export function createBoard(cells: RecognizedCell[][], config: Config): Board {
         throw new BoardImageError('too-big');
       }
 
-      board.updateCell(x, y, () => {
-        return new Cell({ isEmpty: false, tile: new Tile({ character, isBlank: value === BLANK_TILE }), x, y });
-      });
+      const tile = new Tile({ character, isBlank: isUsedBlank || value === BLANK_TILE });
+      board.updateCell(x, y, () => new Cell({ isEmpty: false, tile, x, y }));
     });
   });
 

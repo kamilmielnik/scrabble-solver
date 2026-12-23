@@ -11,6 +11,9 @@ import { BLANK_TILE, EMPTY } from './constants';
 import { recognizeBoard } from './recognizeBoard';
 import { type Pixels, type RecognizedCell } from './types';
 
+/** The networks take a second or two, but several times longer on a busy machine. */
+const TIMEOUT = 30_000;
+
 const ALPHABET = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
 const MODELS = join(import.meta.dir, '../models');
 
@@ -33,36 +36,77 @@ const BOARD = [
   '...............',
 ];
 
+/** The same board in `src/test/screenshot.png`, with a used blank instead of each blank. */
+const SCREENSHOT_BOARD = BOARD.map((row) => row.replace('P_OTO', 'PrOTO').replace('E_VY', 'EnVY'));
+
 const cells = await readBinaryFile(join(MODELS, 'cells.bin'));
 const locator = await readBinaryFile(join(MODELS, 'locator.bin'));
 const kernels = await readBinaryFile(join(MODELS, 'kernels.wasm'));
 const photo = await readImage(join(import.meta.dir, '../../test/board.jpg'));
+const screenshot = await readImage(join(import.meta.dir, '../../test/screenshot.png'));
 const networks = await getNetworks({ cells, kernels, locator });
 
 describe('recognizeBoard', () => {
-  it('reads every tile and blank of a tilted board', () => {
-    expect(format(recognizeBoard(networks, photo, ALPHABET))).toEqual(BOARD);
-  });
+  it(
+    'reads every tile and blank of a tilted board',
+    () => {
+      expect(format(recognizeBoard(networks, photo, ALPHABET))).toEqual(BOARD);
+    },
+    TIMEOUT,
+  );
 
-  it('reads the same without WebAssembly SIMD', async () => {
-    const slowNetworks = await getNetworks({ cells, kernels: new ArrayBuffer(0), locator });
+  it(
+    'reads the same without WebAssembly SIMD',
+    async () => {
+      const slowNetworks = await getNetworks({ cells, kernels: new ArrayBuffer(0), locator });
 
-    expect(format(recognizeBoard(slowNetworks, photo, ALPHABET))).toEqual(BOARD);
-  });
+      expect(format(recognizeBoard(slowNetworks, photo, ALPHABET))).toEqual(BOARD);
+    },
+    TIMEOUT,
+  );
 
-  it('reads a board turned upside down', () => {
-    expect(format(recognizeBoard(networks, turnUpsideDown(photo), ALPHABET))).toEqual(BOARD);
-  });
+  it(
+    'reads a board turned upside down',
+    () => {
+      expect(format(recognizeBoard(networks, turnUpsideDown(photo), ALPHABET))).toEqual(BOARD);
+    },
+    TIMEOUT,
+  );
 
-  it('reads only letters of the alphabet', () => {
-    const alphabet = ALPHABET.filter((letter) => letter !== 'Q');
-    const values = recognizeBoard(networks, photo, alphabet)
-      ?.flat()
-      .map(({ value }) => value);
+  it(
+    'reads letters of used blanks, but no blanks in squares with a bonus, from a screenshot of a game',
+    () => {
+      expect(format(recognizeBoard(networks, screenshot, ALPHABET))).toEqual(SCREENSHOT_BOARD);
+    },
+    TIMEOUT,
+  );
 
-    expect(values).toBeDefined();
-    expect(values).not.toContain('Q');
-  });
+  it(
+    'reads a part of a board, cut in the middle of cells',
+    () => {
+      // The window ends inside the columns D and M, and the rows 2 and 13.
+      const part = crop(screenshot, { height: 420, left: 202, top: 172, width: 320 });
+
+      expect(format(recognizeBoard(networks, part, ALPHABET))).toEqual(
+        SCREENSHOT_BOARD.slice(2, 13).map((row) => row.slice(4, 12)),
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'reads only letters of the alphabet',
+    () => {
+      const alphabet = ALPHABET.filter((letter) => letter !== 'Q');
+      const values = recognizeBoard(networks, photo, alphabet)
+        ?.flat()
+        .map(({ value }) => value);
+
+      expect(values).toBeDefined();
+      expect(values).not.toContain('Q');
+    },
+    TIMEOUT,
+  );
 
   it.each([
     ['a plain image', () => 255],
@@ -86,7 +130,22 @@ describe('letters', () => {
 function format(board: RecognizedCell[][] | undefined): string[] | undefined {
   const symbols: Record<string, string> = { [BLANK_TILE]: '_', [EMPTY]: '.' };
 
-  return board?.map((row) => row.map(({ value }) => symbols[value] ?? value).join(''));
+  return board?.map((row) => row.map(formatCell).join(''));
+
+  function formatCell({ isUsedBlank, value }: RecognizedCell): string {
+    return isUsedBlank ? value.toLowerCase() : (symbols[value] ?? value);
+  }
+}
+
+function crop({ data, width }: Pixels, area: { height: number; left: number; top: number; width: number }): Pixels {
+  const rows = Array.from({ length: area.height }, (_, row) => {
+    const start = ((area.top + row) * width + area.left) * 4;
+    return data.subarray(start, start + area.width * 4);
+  });
+  const cropped = new Uint8ClampedArray(area.width * area.height * 4);
+  rows.forEach((row, index) => cropped.set(row, index * area.width * 4));
+
+  return { data: cropped, height: area.height, width: area.width };
 }
 
 function turnUpsideDown({ data, height, width }: Pixels): Pixels {

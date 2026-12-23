@@ -59,6 +59,13 @@ describe('createBoard', () => {
     expect(config.isDigraphPart(character)).toBe(false);
   });
 
+  it('keeps the letters of used blanks', () => {
+    const cells = createCells(15, 15, { '7,7': 'A' });
+    cells[7][7].isUsedBlank = true;
+
+    expect(createBoard(cells, english).center.tile.toJson()).toEqual({ character: 'a', isBlank: true });
+  });
+
   it('prefers a letter for unread blanks', () => {
     expect(readBlank(getConfig(Game.Scrabble, Locale.PL_PL)).character).toBe('x');
     expect(readBlank(english).character).toBe('?');
@@ -67,7 +74,9 @@ describe('createBoard', () => {
 
 function createCells(columns: number, rows: number, tiles: Record<string, string>): RecognizedCell[][] {
   return Array.from({ length: rows }, (_row, y) => {
-    return Array.from({ length: columns }, (_column, x) => ({ confidence: 1, value: tiles[`${x},${y}`] ?? EMPTY }));
+    return Array.from({ length: columns }, (_column, x) => {
+      return { confidence: 1, isUsedBlank: false, value: tiles[`${x},${y}`] ?? EMPTY };
+    });
   });
 }
 

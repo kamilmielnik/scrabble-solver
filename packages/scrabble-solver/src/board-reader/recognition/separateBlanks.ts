@@ -3,6 +3,7 @@ export type Color = number[];
 
 interface Cell {
   color: Color;
+  edgeColor: Color;
   probabilities: number[];
 }
 
@@ -14,11 +15,23 @@ interface Indices {
 /** The part of a crop left out on each side to get the color of the background, without the neighboring cells. */
 const COLOR_MARGIN = 0.24;
 
+/** The part of a crop between its side and the edge of an average tile. */
+const EDGE_MARGIN = 0.15;
+
+/** The part of a crop left out at both ends of an edge, because corners of tiles and squares are often rounded. */
+const EDGE_CORNER = 0.225;
+
 /** How much the color matters compared to what the network says. Tuned on photos of real boards. */
 const COLOR_WEIGHT = 4;
 
 /** Colors closer than this look the same. */
 const SAME_COLOR_DISTANCE = 0.03;
+
+/** The same for colors of edges, which vary more, because they are next to the lines between cells. */
+const SAME_EDGE_COLOR_DISTANCE = 0.06;
+
+/** The share of letters whose edge must look unlike an empty square, to tell that tiles cover the edges of squares. */
+const MIN_COVERED_EDGES = 0.8;
 
 /** The distance between tiles and squares to assume when the board has no empty squares to compare with. */
 const DEFAULT_EMPTY_DISTANCE = 0.2;
@@ -26,6 +39,7 @@ const DEFAULT_EMPTY_DISTANCE = 0.2;
 /**
  * A blank and an empty square can look the same on their own, but the tiles of one board share a color.
  * So the colors of the letters and of the squares that are certainly empty decide between the two.
+ * Games have squares in the colors of tiles, but often draw them smaller than tiles. Then the color of the edge decides.
  * Changes the probabilities in place.
  */
 export function separateBlanks(cells: Cell[], { blankIndex, emptyIndex }: Indices): void {
@@ -37,12 +51,18 @@ export function separateBlanks(cells: Cell[], { blankIndex, emptyIndex }: Indice
   const lettersOnSquares = letters.filter((color) => hasEmpties && getDistance(color, empties) < SAME_COLOR_DISTANCE);
   const canHaveBlanks = letters.length > 1 && lettersOnSquares.length <= letters.length / 2;
 
+  const emptyEdges = cells.filter(({ probabilities }) => probabilities[emptyIndex] > 0.9).map((cell) => cell.edgeColor);
+  const hasEmptyEdge = ({ edgeColor }: Cell) => getDistance(edgeColor, emptyEdges) < SAME_EDGE_COLOR_DISTANCE;
+  const coveredEdges = cells.filter((cell) => getUnlettered(cell) < 0.1 && hasEmpties && !hasEmptyEdge(cell));
+  const areEdgesCovered = coveredEdges.length > letters.length * MIN_COVERED_EDGES;
+
   for (const cell of cells) {
     const { color, probabilities } = cell;
     const unlettered = getUnlettered(cell);
 
     if (unlettered >= 0.5) {
-      const share = canHaveBlanks ? getBlankShare(cell, { blankIndex, emptyIndex }, getEvidence(color)) : 0;
+      const canBeBlank = canHaveBlanks && !(areEdgesCovered && hasEmptyEdge(cell));
+      const share = canBeBlank ? getBlankShare(cell, { blankIndex, emptyIndex }, getEvidence(color)) : 0;
       probabilities[blankIndex] = unlettered * share;
       probabilities[emptyIndex] = unlettered * (1 - share);
     }
@@ -68,9 +88,31 @@ export function getBackgroundColor(pixels: Float32Array): Color {
       const row = channel * area + (start + index) * size;
       return Array.from(pixels.subarray(row + start, row + end));
     });
-    const values = rows.flat().sort((a, b) => a - b);
-    return values[Math.floor(values.length / 2)];
+    return getMedian(rows.flat());
   });
+}
+
+/** The median color of the four edges of a tile that fills its cell. */
+export function getEdgeColor(pixels: Float32Array): Color {
+  const area = pixels.length / 3;
+  const size = Math.sqrt(area);
+  const near = Math.round(size * EDGE_MARGIN);
+  const far = size - 1 - near;
+  const start = Math.round(size * EDGE_CORNER);
+  const positions = Array.from({ length: size - 2 * start }, (_, index) => start + index);
+  const edges = positions.flatMap((position) => [
+    near * size + position,
+    far * size + position,
+    position * size + near,
+    position * size + far,
+  ]);
+
+  return [0, 1, 2].map((channel) => getMedian(edges.map((index) => pixels[channel * area + index])));
+}
+
+function getMedian(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
 }
 
 function getBlankShare({ probabilities }: Cell, { blankIndex, emptyIndex }: Indices, evidence: number): number {
