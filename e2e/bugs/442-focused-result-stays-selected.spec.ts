@@ -111,14 +111,16 @@ test.describe('#442 - Keyboard-focused result stays selected after hovering anot
     await Lib.visitIndex(page);
     await Lib.typeRack(page, 'aet');
     await Lib.solve(page);
+    await Lib.waitForResultsToBeMeasured(page);
 
+    const list = Lib.getResultsContainer(page).locator('[role="list"]');
     await Lib.hoverResult(page, 1);
     const pointer = await getCenter(Lib.getResult(page, 1));
     const pointedIndex = await getRowIndexAt(page, pointer);
 
-    await page.mouse.wheel(0, 100);
-    await expect.poll(() => getRowIndexAt(page, pointer)).not.toBe(pointedIndex);
+    await wheelBy(page, list, 100);
     const scrolledIndex = await getRowIndexAt(page, pointer);
+    expect(scrolledIndex).not.toBe(pointedIndex);
     await page.mouse.move(pointer.x + 1, pointer.y);
 
     await expect(Lib.getResults(page).and(page.locator('[aria-current]'))).toHaveAttribute(
@@ -133,13 +135,14 @@ test.describe('#442 - Keyboard-focused result stays selected after hovering anot
     await Lib.visitIndex(page);
     await Lib.typeRack(page, 'aeiorst');
     await Lib.solve(page);
+    await Lib.waitForResultsToBeMeasured(page);
 
     const list = Lib.getResultsContainer(page).locator('[role="list"]');
     const focused = Lib.getResult(page, 0);
     await focused.focus();
     await expect.poll(() => focused.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
     await Lib.hoverResult(page, 1);
-    await page.mouse.wheel(0, 120);
+    await wheelBy(page, list, 120);
     await expect.poll(() => isFocusedRowOutOfView(list)).toBe(true);
     const pointer = await getCenter(list);
     await page.mouse.move(pointer.x, pointer.y);
@@ -232,6 +235,16 @@ async function getCenter(locator: Locator): Promise<{ x: number; y: number }> {
   }
 
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/**
+ * WebKit animates the wheel scroll, so rows keep moving under the pointer for a while. This waits until the scroll ends.
+ */
+async function wheelBy(page: Page, list: Locator, distance: number): Promise<void> {
+  const scrollTop = await list.evaluate((element) => element.scrollTop);
+
+  await page.mouse.wheel(0, distance);
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(scrollTop + distance);
 }
 
 /**
