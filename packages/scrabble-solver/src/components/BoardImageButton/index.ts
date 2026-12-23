@@ -1,0 +1,1 @@
+export { BoardImageButton } from './BoardImageButton';

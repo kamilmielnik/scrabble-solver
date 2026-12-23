@@ -5,6 +5,7 @@ import { getConfig, languages } from '@scrabble-solver/configs';
 import { type BoardWord, Board, Cell, Game, Locale, Tile, WordDefinition } from '@scrabble-solver/types';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
 
+import type * as boardImageErrorModule from '../board-reader/BoardImageError';
 import english from '../i18n/languages/english.json';
 import { noop } from '../lib/noop';
 import type * as testAsyncModule from '../test/async';
@@ -15,6 +16,7 @@ import { type Translations } from '../types';
 
 import type * as actionsModule from './actions';
 import type * as boardModule from './board';
+import type * as boardImageModule from './boardImage';
 import type * as cellFiltersModule from './cellFilters';
 import type * as dictionaryModule from './dictionary';
 import type * as hoveredWordModule from './hoveredWord';
@@ -25,6 +27,11 @@ import type * as settingsModule from './settings';
 import type * as solveModule from './solve';
 import type { RootState } from './types';
 import type * as verifyModule from './verify';
+
+interface ReadBoardResult {
+  board: Board;
+  isPartial: boolean;
+}
 
 const SUBMIT_DELAY = 150;
 
@@ -41,7 +48,13 @@ const idle = {
   waitForIdleOrFirstIntent: mock(() => Promise.resolve()),
 };
 
+const { BoardImageError }: typeof boardImageErrorModule = await import('../board-reader/BoardImageError');
+const readBoard = mock((_image: Blob, _config: unknown, _signal: AbortSignal): Promise<ReadBoardResult> =>
+  Promise.resolve({ board: Board.create(15, 15), isPartial: false }),
+);
+
 await mock.module('@/sdk', () => sdk);
+await mock.module('@/board-reader', () => ({ BoardImageError, readBoard }));
 await mock.module('@/solver-worker', () => ({ prefetchDictionary }));
 await mock.module('@/lib/waitForIdleOrFirstIntent', () => ({ ...idle, waitForIdle: () => Promise.resolve() }));
 await mock.module('@/i18n/i18n', () => ({ englishTranslations: english, loadTranslations }));
@@ -52,6 +65,7 @@ const { setViewport }: typeof testMediaModule = await import('../test/media');
 const { createTestStore }: typeof testStoreModule = await import('../test/store');
 const { initialize, reset }: typeof actionsModule = await import('./actions');
 const { boardSlice }: typeof boardModule = await import('./board');
+const { boardImageInitialState, boardImageSlice }: typeof boardImageModule = await import('./boardImage');
 const { cellFiltersSlice }: typeof cellFiltersModule = await import('./cellFilters');
 const { dictionarySlice }: typeof dictionaryModule = await import('./dictionary');
 const { hoveredWordSlice }: typeof hoveredWordModule = await import('./hoveredWord');
@@ -129,6 +143,106 @@ describe('changing a board cell', () => {
     expect(sdk.verify).not.toHaveBeenCalled();
     await advanceTimers(1);
     expect(sdk.verify).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('filling the board from an image', () => {
+  const image = new Blob(['image']);
+  const board = Board.create(15, 15);
+
+  placeWord(board, 'cat', { direction: 'horizontal', x: 7, y: 7 });
+
+  beforeEach(() => {
+    readBoard.mockReset();
+  });
+
+  it('replaces the board, keeps the rack, and verifies the words', async () => {
+    readBoard.mockResolvedValue({ board, isPartial: true });
+    const store = setup({
+      board: Board.fromStringArray(['old']),
+      cellFilters: [{ type: 'include', x: 1, y: 1 }],
+      hoveredWord: { word: createVerifiedWord() },
+      rack: ['a', 'b', null],
+      results: { ...initialState().results, candidate: createResult() },
+    });
+
+    store.dispatch(boardImageSlice.actions.submit(image));
+    expect(store.getState().boardImage.isLoading).toBe(true);
+    await flushMicrotasks();
+
+    expect(readBoard).toHaveBeenCalledWith(image, getConfig(Game.Scrabble, Locale.EN_US), expect.any(AbortSignal));
+    expect(store.getState()).toMatchObject({
+      boardImage: { error: undefined, isLoading: false, isPartial: true },
+      cellFilters: [],
+      hoveredWord: { word: null },
+      rack: ['a', 'b', null],
+    });
+    expect(store.getState().board).toBe(board);
+    expect(store.getState().results.candidate).toBeNull();
+    await advanceTimers(SUBMIT_DELAY);
+    expect(sdk.verify).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['its reason', () => new BoardImageError('too-big'), 'too-big'],
+    ['failed for unexpected errors', () => new Error('crashed'), 'failed'],
+  ] as const)('keeps the board on an error and reports %s', async (_name, createError, reason) => {
+    readBoard.mockRejectedValue(createError());
+    const store = setup({ board });
+
+    store.dispatch(boardImageSlice.actions.submit(image));
+    await flushMicrotasks();
+
+    expect(store.getState().board).toBe(board);
+    expect(store.getState().boardImage).toEqual({ error: reason, isLoading: false, isPartial: false });
+  });
+
+  it('uses only the last image', async () => {
+    const first = createDeferred<ReadBoardResult>();
+    readBoard.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ board, isPartial: false });
+    const store = setup();
+
+    store.dispatch(boardImageSlice.actions.submit(image));
+    store.dispatch(boardImageSlice.actions.submit(image));
+
+    expect(readBoard.mock.calls.map(([, , signal]) => signal.aborted)).toEqual([true, false]);
+    await flushMicrotasks();
+    first.resolve({ board: Board.create(15, 15), isPartial: false });
+    await flushMicrotasks();
+
+    expect(store.getState().board).toBe(board);
+  });
+
+  it.each([
+    ['reset', () => reset()],
+    ['a change of the game', () => settingsSlice.actions.changeGame(Game.SuperScrabble)],
+    ['a change of the language', () => settingsSlice.actions.changeLocale(Locale.PL_PL)],
+  ])('is canceled by %s', async (_name, createAction) => {
+    const deferred = createDeferred<ReadBoardResult>();
+    readBoard.mockReturnValue(deferred.promise);
+    const store = setup();
+
+    store.dispatch(boardImageSlice.actions.submit(image));
+    store.dispatch(createAction());
+
+    expect(readBoard.mock.calls[0][2].aborted).toBe(true);
+    deferred.resolve({ board, isPartial: true });
+    await flushMicrotasks();
+
+    expect(store.getState().boardImage.isPartial).toBe(false);
+    expect(store.getState().boardImage.isLoading).toBe(false);
+    expect(store.getState().board).not.toBe(board);
+  });
+
+  it.each([
+    ['the error', { error: 'not-found' as const }],
+    ['the warning', { isPartial: true }],
+  ])('hides %s once the user edits the board', (_name, state) => {
+    const store = setup({ boardImage: { ...boardImageInitialState, ...state } });
+
+    store.dispatch(boardSlice.actions.changeCellValue({ value: 'a', x: 1, y: 1 }));
+
+    expect(store.getState().boardImage).toEqual(boardImageInitialState);
   });
 });
 

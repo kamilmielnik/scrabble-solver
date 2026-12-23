@@ -3,6 +3,7 @@ import { type FunctionComponent, memo } from 'react';
 import { Key } from '@/components/Key';
 import { Arrows, Backspace, Ctrl, Del, Enter, Space } from '@/components/Keys';
 import { Modal } from '@/components/Modal';
+import { LOCALE_FEATURES } from '@/i18n/constants';
 import { selectConfig, useTranslate, useTypedSelector } from '@/state';
 
 import { Mapping } from './components';
@@ -52,6 +53,12 @@ const KeyMapModalBase: FunctionComponent<Props> = ({ className, isOpen, onClose 
           description={translate('keyMap.board.toggle-cell-filter')}
           mapping={[[<Ctrl key="ctrl" />, <Key key="g">G</Key>]]}
         />
+        {LOCALE_FEATURES[config.locale].boardImages && (
+          <Mapping
+            description={translate('keyMap.board.paste-image')}
+            mapping={[[<Ctrl key="ctrl" />, <Key key="v">V</Key>]]}
+          />
+        )}
       </Modal.Section>
 
       <Modal.Section label={translate('keyMap.rack')} title={translate('keyMap.rack')}>

@@ -28,6 +28,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: var(--square-button--size);
+  height: var(--square-button--size);
 }
 
 .icon {

@@ -1,6 +1,7 @@
 import classNames from 'classnames';
 import { type FunctionComponent, memo } from 'react';
 
+import { LOCALE_FEATURES } from '@/i18n/constants';
 import CardChecklist from '@/icons/CardChecklist.svg';
 import Cog from '@/icons/Cog.svg';
 import Eraser from '@/icons/Eraser.svg';
@@ -9,9 +10,11 @@ import KeyboardFill from '@/icons/KeyboardFill.svg';
 import List from '@/icons/List.svg';
 import Sack from '@/icons/Sack.svg';
 import { GITHUB_PROJECT_URL } from '@/parameters';
-import { selectConfig, useTranslate, useTypedSelector } from '@/state';
+import { selectBoardImageIsLoading, selectConfig, selectLocale, useTranslate, useTypedSelector } from '@/state';
 
+import { BoardImageButton } from '../BoardImageButton';
 import { IconButton } from '../IconButton';
+import { Spinner } from '../Spinner';
 
 import styles from './NavButtons.module.scss';
 import { selectHasInvalidWords, selectHasOverusedTiles } from './selectors';
@@ -35,6 +38,8 @@ const NavButtonsBase: FunctionComponent<Props> = ({
 }) => {
   const translate = useTranslate();
   const config = useTypedSelector(selectConfig);
+  const locale = useTypedSelector(selectLocale);
+  const isBoardImageLoading = useTypedSelector(selectBoardImageIsLoading);
   const hasInvalidWords = useTypedSelector(selectHasInvalidWords);
   const hasOverusedTiles = useTypedSelector(selectHasOverusedTiles);
 
@@ -48,6 +53,10 @@ const NavButtonsBase: FunctionComponent<Props> = ({
           tooltip={translate('common.clear')}
           onClick={onClear}
         />
+
+        {LOCALE_FEATURES[locale].boardImages && (
+          <BoardImageButton className={classNames(styles.button, styles.boardImageButton)} />
+        )}
       </div>
 
       <div className={styles.separator} />
@@ -113,9 +122,10 @@ const NavButtonsBase: FunctionComponent<Props> = ({
 
       <div className={classNames(styles.group, styles.shortNav)}>
         <IconButton
+          aria-busy={isBoardImageLoading}
           aria-label={translate('menu')}
           className={styles.button}
-          Icon={List}
+          Icon={isBoardImageLoading ? Spinner : List}
           tooltip={translate('menu')}
           onClick={onShowMenu}
         />

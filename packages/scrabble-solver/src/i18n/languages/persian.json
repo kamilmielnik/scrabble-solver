@@ -1,4 +1,10 @@
 {
+  "board-image.error.failed": "خواندن تصویر ممکن نشد. دوباره تلاش کنید.",
+  "board-image.error.not-found": "صفحه‌ای با کاشی در تصویر یافت نشد.",
+  "board-image.error.too-big": "صفحه‌ی داخل تصویر برای بازی انتخاب شده بزرگ است.",
+  "board-image.error.unreadable": "باز کردن تصویر ممکن نشد.",
+  "board-image.partial": "فقط بخشی از صفحه پیدا شد. جای کاشی‌ها را بررسی کنید.",
+  "board-image": "پر کردن صفحه از روی تصویر",
   "cell.enter-word": "کلمه را وارد کنید",
   "cell.filter-cell.exclude": "مقصد را حذف کنید",
   "cell.filter-cell.include": "مقصد مورد نظر",
@@ -40,6 +46,7 @@
   "keyMap.board-and-rack.remove-tile": "حذف کاشی",
   "keyMap.board-and-rack.submit": "حل کردن",
   "keyMap.board-and-rack": "صفحه و طاقچه",
+  "keyMap.board.paste-image": "پر کردن صفحه از روی تصویر کپی شده",
   "keyMap.board.toggle-blank": "علامت/عدم علامت گذاری کاشی به عنوان خالی",
   "keyMap.board.toggle-cell-filter": "فیلتر هدف را تغییر دهید",
   "keyMap.board.toggle-direction": "تغییر جهت تایپ",

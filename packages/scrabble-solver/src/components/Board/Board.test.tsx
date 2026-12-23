@@ -461,6 +461,21 @@ describe('blank and filter keys', () => {
   });
 });
 
+describe('blanks read from an image', () => {
+  it.each([
+    ['a letter', Locale.EN_US, () => type('A1', 'e'), 'e'],
+    ['a digraph', Locale.ES_ES, () => press('A1', 'c', { ctrlKey: true }), 'ch'],
+  ])('stay blanks when %s replaces the placeholder', (_name, locale, enter, expected) => {
+    const board = createBoard({ 0: '?' });
+    board.rows[0][0].tile.isBlank = true;
+    const { store } = setup({ board, settings: { ...settingsInitialState, locale } });
+
+    enter();
+
+    expect(store.getState().board.rows[0][0].tile.toJson()).toEqual({ character: expected, isBlank: true });
+  });
+});
+
 describe('two-letter tiles', () => {
   const settings = { ...settingsInitialState, locale: Locale.ES_ES };
 

@@ -9,9 +9,11 @@ import path from 'path';
 import { type FunctionComponent, useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 
+import { BoardImageAlert } from '@/components/BoardImageAlert';
 import { Logo } from '@/components/Logo';
 import { NavButtons } from '@/components/NavButtons';
 import { Solver } from '@/components/Solver';
+import { useBoardImagePaste } from '@/hooks/useBoardImagePaste';
 import { useDirection } from '@/hooks/useDirection';
 import { useEffectOnce } from '@/hooks/useEffectOnce';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -148,6 +150,7 @@ const Index: FunctionComponent<Props> = ({ version }) => {
   useDirection(LOCALE_FEATURES[locale].direction);
   useLanguage(locale);
   useLocalStorage();
+  useBoardImagePaste();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -216,6 +219,8 @@ const Index: FunctionComponent<Props> = ({ version }) => {
       <main>
         <Solver className={styles.solver} onShowResults={handleShowResults} />
       </main>
+
+      <BoardImageAlert />
 
       {/* eslint-disable-next-line react/no-danger */}
       <script dangerouslySetInnerHTML={{ __html: WEB_APPLICATION_JSON_LD }} type="application/ld+json" />

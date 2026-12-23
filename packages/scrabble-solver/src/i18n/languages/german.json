@@ -1,4 +1,10 @@
 {
+  "board-image.error.failed": "Das Bild konnte nicht gelesen werden. Bitte versuche es erneut.",
+  "board-image.error.not-found": "Auf dem Bild wurde kein Brett mit Steinen gefunden.",
+  "board-image.error.too-big": "Das Brett auf dem Bild ist zu groß für das ausgewählte Spiel.",
+  "board-image.error.unreadable": "Das Bild konnte nicht geöffnet werden.",
+  "board-image.partial": "Es wurde nur ein Teil des Bretts gefunden. Überprüfe die Position der Steine.",
+  "board-image": "Brett aus einem Bild ausfüllen",
   "cell.enter-word": "Wort eingeben",
   "cell.filter-cell.exclude": "Ziel ausschließen",
   "cell.filter-cell.include": "Ziel anvisieren",
@@ -40,6 +46,7 @@
   "keyMap.board-and-rack.remove-tile": "Stein entfernen",
   "keyMap.board-and-rack.submit": "Lösen",
   "keyMap.board-and-rack": "Brett & Ablage",
+  "keyMap.board.paste-image": "Brett aus einem kopierten Bild ausfüllen",
   "keyMap.board.toggle-blank": "Als Blanko markieren / aufheben",
   "keyMap.board.toggle-cell-filter": "Zielfilter umschalten",
   "keyMap.board.toggle-direction": "Schreibrichtung umschalten",

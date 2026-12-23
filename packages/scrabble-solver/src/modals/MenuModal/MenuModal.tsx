@@ -1,9 +1,12 @@
-import { type FunctionComponent, memo } from 'react';
+import { type FunctionComponent, memo, useCallback, useRef } from 'react';
 
+import { BoardImageInput } from '@/components/BoardImageInput';
 import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
+import { LOCALE_FEATURES } from '@/i18n/constants';
 import { LOCALE_ICONS } from '@/i18n/localeIcons';
 import BookHalf from '@/icons/BookHalf.svg';
+import CameraFill from '@/icons/CameraFill.svg';
 import CardChecklist from '@/icons/CardChecklist.svg';
 import Cog from '@/icons/Cog.svg';
 import Github from '@/icons/Github.svg';
@@ -34,7 +37,10 @@ const MenuModalBase: FunctionComponent<Props> = ({
 }) => {
   const translate = useTranslate();
   const locale = useTypedSelector(selectLocale);
+  const boardImageInputRef = useRef<HTMLInputElement>(null);
   const Icon = LOCALE_ICONS[locale];
+
+  const handleBoardImageClick = useCallback(() => boardImageInputRef.current?.click(), []);
 
   return (
     <Modal
@@ -44,6 +50,22 @@ const MenuModalBase: FunctionComponent<Props> = ({
       title={translate('menu')}
       onClose={onClose}
     >
+      {LOCALE_FEATURES[locale].boardImages && (
+        <>
+          <BoardImageInput ref={boardImageInputRef} onSubmit={onClose} />
+
+          <Button
+            aria-label={translate('board-image')}
+            className={styles.button}
+            Icon={CameraFill}
+            wide
+            onClick={handleBoardImageClick}
+          >
+            {translate('board-image')}
+          </Button>
+        </>
+      )}
+
       <Button
         aria-label={translate('remaining-tiles')}
         className={styles.button}

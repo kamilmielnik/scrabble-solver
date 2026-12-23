@@ -4,11 +4,12 @@
 import { BLANK } from '@scrabble-solver/constants';
 import { Board, Locale } from '@scrabble-solver/types';
 import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it, mock } from 'bun:test';
+import { describe, expect, it, mock, spyOn } from 'bun:test';
 
 import english from '../i18n/languages/english.json';
 import { noop } from '../lib/noop';
 import { GITHUB_PROJECT_URL } from '../parameters';
+import { boardImageSlice } from '../state/boardImage';
 import { hoveredTileSlice } from '../state/hoveredTile';
 import { settingsInitialState } from '../state/settings';
 import type { RootState } from '../state/types';
@@ -122,6 +123,29 @@ describe('MenuModal', () => {
     setupMenu();
 
     expect(screen.getByRole('link', { name: english.github }).getAttribute('href')).toBe(GITHUB_PROJECT_URL);
+  });
+
+  it('closes once an image is picked, so that the board is visible', () => {
+    const { onClose, store } = setupMenu();
+    const input = screen.getByTestId<HTMLInputElement>('board-image-input');
+    const click = spyOn(input, 'click');
+    const image = new File(['image'], 'board.png', { type: 'image/png' });
+
+    fireEvent.click(screen.getByRole('button', { name: english['board-image'] }));
+
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { files: [image] } });
+
+    expect(store.actions).toEqual([boardImageSlice.actions.submit(image)]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not offer images in a language whose letters cannot be read', () => {
+    renderWithStore(<MenuModal {...createMenuHandlers()} isOpen />, { state: persian });
+
+    expect(screen.queryByTestId('board-image-input')).toBeNull();
+    expect(document.querySelector('[data-icon="CameraFill.svg"]')).toBeNull();
   });
 
   it('shows the flag of the active language on the settings button', () => {
@@ -361,10 +385,9 @@ function createMenuHandlers() {
 
 function setupMenu() {
   const handlers = createMenuHandlers();
+  const { store } = renderWithStore(<MenuModal {...handlers} isOpen />);
 
-  renderWithStore(<MenuModal {...handlers} isOpen />);
-
-  return handlers;
+  return { ...handlers, store };
 }
 
 function setupRemaining(state: Partial<RootState> = {}) {

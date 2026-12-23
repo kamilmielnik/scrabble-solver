@@ -35,6 +35,28 @@ test.describe('Offline', () => {
     await expect(Lib.getOpenModal(page)).toHaveCSS('position', 'fixed');
   });
 
+  test('downloads the networks that read images only with the first image, and then reads images offline', async ({
+    browserName,
+    context,
+    page,
+  }) => {
+    expect(await page.evaluate(readCachedModels)).toEqual([]);
+
+    await fillBoardFromImage(page);
+    await expect.poll(() => page.evaluate(readCachedModels)).toHaveLength(3);
+
+    if (browserName === 'chromium') {
+      const session = await context.newCDPSession(page);
+      await session.send('Network.clearBrowserCache');
+    }
+
+    await context.setOffline(true);
+    await page.reload();
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await expect(Lib.getBoardTile(page, 4, 2)).toHaveValue('');
+    await fillBoardFromImage(page);
+  });
+
   test.describe('after the connection drops', () => {
     test.beforeEach(async ({ context, page }) => {
       await page.keyboard.press('Shift');
@@ -93,6 +115,12 @@ test.describe('Offline', () => {
   });
 });
 
+async function fillBoardFromImage(page: Page): Promise<void> {
+  await page.getByTestId('board-image-input').setInputFiles('packages/scrabble-solver/src/test/board.jpg');
+
+  await expect(Lib.getBoardTile(page, 4, 2)).toHaveValue('j', { timeout: 60_000 });
+}
+
 async function waitForServiceWorker(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(isServiceWorkerInControl), { timeout: 30_000 }).toBe(true);
 }
@@ -105,4 +133,11 @@ async function isServiceWorkerInControl(): Promise<boolean> {
 
 async function readServiceWorkerState(): Promise<string | undefined> {
   return (await navigator.serviceWorker.getRegistration())?.active?.state;
+}
+
+/** Paths of the networks and their kernels in any cache of the service worker. */
+async function readCachedModels(): Promise<string[]> {
+  const names = await caches.keys();
+  const requests = await Promise.all(names.map(async (name) => (await caches.open(name)).keys()));
+  return requests.flat().flatMap(({ url }) => (/\.(bin|wasm)$/.test(url) ? [url] : []));
 }

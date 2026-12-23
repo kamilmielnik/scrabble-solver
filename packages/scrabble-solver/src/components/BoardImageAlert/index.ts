@@ -1,0 +1,1 @@
+export { BoardImageAlert } from './BoardImageAlert';

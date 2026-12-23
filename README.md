@@ -196,6 +196,8 @@ bun run --filter @scrabble-solver/word-lists build
 14. Add a function to parse the word definition crawled in the previous step in [packages/word-definitions/src/parse.ts](https://github.com/kamilmielnik/scrabble-solver/blob/master/packages/word-definitions/src/parse.ts)
     - Bonus points for adding tests in [packages/word-definitions/src/parse.test.ts](https://github.com/kamilmielnik/scrabble-solver/blob/master/packages/word-definitions/src/parse.test.ts)
 15. Add a transliteration function in [packages/scrabble-solver/src/lib/localeTransliterate.ts](https://github.com/kamilmielnik/scrabble-solver/blob/master/packages/scrabble-solver/src/lib/localeTransliterate.ts)
+16. Set `boardImages` in the locale configuration from step 6 to `true` only if the network that reads boards from images knows all letters of the language
+    - Unit tests check it, see [training/board-reader](https://github.com/kamilmielnik/scrabble-solver/tree/master/training/board-reader) for adding letters
 
 ## Tech stack
 

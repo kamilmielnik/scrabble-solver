@@ -1,4 +1,10 @@
 {
+  "board-image.error.failed": "Resim okunamadı. Lütfen tekrar deneyin.",
+  "board-image.error.not-found": "Resimde taş bulunan bir tahta bulunamadı.",
+  "board-image.error.too-big": "Resimdeki tahta seçilen oyun için çok büyük.",
+  "board-image.error.unreadable": "Resim açılamadı.",
+  "board-image.partial": "Tahtanın yalnızca bir kısmı bulundu. Taşların konumunu kontrol edin.",
+  "board-image": "Tahtayı bir resimden doldur",
   "cell.enter-word": "Kelimeyi girin",
   "cell.filter-cell.exclude": "Hedefi hariç tut",
   "cell.filter-cell.include": "Hedef varış noktası",
@@ -40,6 +46,7 @@
   "keyMap.board-and-rack.remove-tile": "Taşı kaldır",
   "keyMap.board-and-rack.submit": "Çöz",
   "keyMap.board-and-rack": "Tahta ve Deste",
+  "keyMap.board.paste-image": "Tahtayı kopyalanan resimden doldur",
   "keyMap.board.toggle-blank": "Taşı joker olarak işaretle/olmaktan çıkar",
   "keyMap.board.toggle-cell-filter": "Hedef filtresini değiştir",
   "keyMap.board.toggle-direction": "Yazma yönünü değiştir",

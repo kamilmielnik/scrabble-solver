@@ -111,7 +111,8 @@ export async function closeModal(page: Page): Promise<void> {
 }
 
 export async function openWordsModal(page: Page): Promise<void> {
-  await openModal(page, page.getByLabel('Created words', { exact: true }));
+  // Not `getByLabel`: a modal that is still closing has the same label
+  await openModal(page, page.getByRole('button', { name: 'Created words', exact: true }));
 }
 
 export async function openResultsModal(page: Page): Promise<void> {
