@@ -3,6 +3,7 @@
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
 
 import { cacheAppShell, routeNavigations } from './appShell';
+import { routeBoardModels } from './boardModels';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -20,3 +21,4 @@ self.addEventListener('activate', () => {
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 routeNavigations();
+routeBoardModels();

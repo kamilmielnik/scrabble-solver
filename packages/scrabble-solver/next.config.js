@@ -50,7 +50,8 @@ module.exports = {
            * same compilation, and one 404 fails the whole precache install.
            */
           include: [/^static\//],
-          exclude: [/\.map$/],
+          // The networks that read boards from images are saved on first use, see `service-worker/boardModels.ts`
+          exclude: [/\.map$/, /^static\/media\/.+\.(bin|wasm)$/],
         }),
       );
     }

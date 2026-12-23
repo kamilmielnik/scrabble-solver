@@ -46,6 +46,9 @@ await mock.module('./appShell', () => ({
   },
   routeNavigations: () => calls.push('routeNavigations'),
 }));
+await mock.module('./boardModels', () => ({
+  routeBoardModels: () => calls.push('routeBoardModels'),
+}));
 
 await import('./index');
 
@@ -56,8 +59,8 @@ describe('service worker', () => {
     calls.length = 0;
   });
 
-  it('precaches the manifest, then routes navigations, on boot', () => {
-    expect(bootCalls).toEqual(['cleanupOutdatedCaches', 'precacheAndRoute', 'routeNavigations']);
+  it('precaches the manifest, then routes navigations and board models, on boot', () => {
+    expect(bootCalls).toEqual(['cleanupOutdatedCaches', 'precacheAndRoute', 'routeNavigations', 'routeBoardModels']);
   });
 
   it('holds the install open until the app shell is cached and takes over at once', () => {
