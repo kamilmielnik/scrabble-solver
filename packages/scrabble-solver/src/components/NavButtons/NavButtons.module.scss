@@ -43,6 +43,12 @@
   }
 }
 
+.button.boardImageButton {
+  @include media('<s') {
+    display: none;
+  }
+}
+
 .fullNav {
   @include media('<s') {
     display: none;

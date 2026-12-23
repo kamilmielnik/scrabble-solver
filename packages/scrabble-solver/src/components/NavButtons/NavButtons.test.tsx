@@ -1,9 +1,10 @@
 import { Board, Game, Locale } from '@scrabble-solver/types';
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, mock } from 'bun:test';
 
 import english from '../../i18n/languages/english.json';
 import { GITHUB_PROJECT_URL } from '../../parameters';
+import { boardImageSlice } from '../../state/boardImage';
 import { settingsInitialState } from '../../state/settings';
 import type { RootState } from '../../state/types';
 import { verifyInitialState } from '../../state/verify';
@@ -52,6 +53,18 @@ describe('NavButtons', () => {
     setup({ settings: { ...settingsInitialState, locale: Locale.FA_IR } });
 
     expect(screen.queryByRole('button', { name: english['board-image'] })).toBeNull();
+  });
+
+  it('shows on the menu button that an image is being read, because the menu closes then', () => {
+    const { store } = setup();
+    const menuButton = screen.getByRole('button', { name: 'Menu' });
+
+    expect(menuButton.getAttribute('aria-busy')).toBe('false');
+    act(() => {
+      store.dispatch(boardImageSlice.actions.submit(new Blob()));
+    });
+
+    expect(menuButton.getAttribute('aria-busy')).toBe('true');
   });
 
   it('flags invalid words on the board', () => {

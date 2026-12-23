@@ -106,9 +106,20 @@ test.describe('Filling the board from an image', () => {
   test.describe('on a small phone', () => {
     test.use({ viewport: { height: 640, width: 320 } });
 
-    test('has the button in the header', async ({ page }) => {
-      await expect(getButton(page)).toBeInViewport({ ratio: 1 });
+    test('reads an image picked in the menu, which has the button instead of the header', async ({ page }) => {
+      const menuButton = page.getByRole('button', { name: 'Menu', exact: true });
+
+      await expect(getButton(page)).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+      await Lib.openMenuModal(page);
+      const fileChooser = page.waitForEvent('filechooser');
+      await getButton(page).click();
+      await (await fileChooser).setFiles(IMAGE);
+
+      await expect(Lib.getModal(page)).toHaveCount(0);
+      await expect(menuButton).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
+      await Lib.expectBoardCharacters(page, TILES);
     });
   });
 });

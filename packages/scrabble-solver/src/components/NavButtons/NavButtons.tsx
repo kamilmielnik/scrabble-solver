@@ -10,10 +10,11 @@ import KeyboardFill from '@/icons/KeyboardFill.svg';
 import List from '@/icons/List.svg';
 import Sack from '@/icons/Sack.svg';
 import { GITHUB_PROJECT_URL } from '@/parameters';
-import { selectConfig, selectLocale, useTranslate, useTypedSelector } from '@/state';
+import { selectBoardImageIsLoading, selectConfig, selectLocale, useTranslate, useTypedSelector } from '@/state';
 
 import { BoardImageButton } from '../BoardImageButton';
 import { IconButton } from '../IconButton';
+import { Spinner } from '../Spinner';
 
 import styles from './NavButtons.module.scss';
 import { selectHasInvalidWords, selectHasOverusedTiles } from './selectors';
@@ -38,6 +39,7 @@ const NavButtonsBase: FunctionComponent<Props> = ({
   const translate = useTranslate();
   const config = useTypedSelector(selectConfig);
   const locale = useTypedSelector(selectLocale);
+  const isBoardImageLoading = useTypedSelector(selectBoardImageIsLoading);
   const hasInvalidWords = useTypedSelector(selectHasInvalidWords);
   const hasOverusedTiles = useTypedSelector(selectHasOverusedTiles);
 
@@ -120,9 +122,10 @@ const NavButtonsBase: FunctionComponent<Props> = ({
 
       <div className={classNames(styles.group, styles.shortNav)}>
         <IconButton
+          aria-busy={isBoardImageLoading}
           aria-label={translate('menu')}
           className={styles.button}
-          Icon={List}
+          Icon={isBoardImageLoading ? Spinner : List}
           tooltip={translate('menu')}
           onClick={onShowMenu}
         />

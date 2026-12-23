@@ -1,0 +1,1 @@
+export { BoardImageInput } from './BoardImageInput';
