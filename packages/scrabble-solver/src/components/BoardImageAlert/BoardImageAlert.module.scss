@@ -13,7 +13,6 @@ $buttons-width: 435px;
   justify-content: center;
   pointer-events: none;
 
-  // The header is too narrow to have a free place in the middle
   @include media('<l') {
     top: auto;
     bottom: var(--spacing--l);
