@@ -28,13 +28,21 @@ LOWER = set("AEGHMNRTFK")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def has_letters(path):
+    """Fonts draw the same box for every letter that they do not have."""
+    f = ImageFont.truetype(path, 40)
+    missing = bytes(f.getmask("\uffff"))
+    return not missing or all(bytes(f.getmask(z)) != missing for z in "".join(LETTERS))
+
+
 def find_fonts():
     out = []
     for p in sorted(glob.glob(HERE + "/fonts/**/*.ttf", recursive=True)):
         b = os.path.basename(p)
         if "Italic" in b or any(k in b for k in ("Thin", "ExtraLight", "Hairline")):
             continue
-        out.append(p)
+        if has_letters(p):
+            out.append(p)
     fam = {}
     for p in out:
         fam.setdefault(os.path.dirname(p), []).append(p)
@@ -232,6 +240,13 @@ class TileStyle:
         s.app = app
         s.blank_letter = r.random() < 0.5  # apps draw the letter on a used blank, without points
         s.alt = rand_col(r, 0, 255) if r.random() < 0.15 else None  # odd-coloured tiles
+        s.points = r.choice([1, 1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10], len(LETTERS))
+        s.colors = "one"
+        s.marks = set()  # how the letter of a used blank differs from other letters
+        s.recent_col = s.recent_ink = None
+        s.points_opacity = r.uniform(0.35, 0.9) if app and r.random() < 0.3 else 1
+        if app:
+            s.design(r)
         s.tex = (
             wood(r, 420, 420, s.col, s.amp)
             if s.wood
@@ -241,13 +256,121 @@ class TileStyle:
         )
 
 
-def draw_tile(r, s, cls, tw, th):
+IGNORED = 2  # a letter that does not tell whether it is on a used blank
+GAME_COLORS = [(255, 200, 45), (78, 187, 82), (82, 132, 255), (240, 92, 80), (240, 150, 60), (100, 205, 255), (175, 110, 220)]
+
+
+def design(s, r):
+    """Tiles of games on phones and computers: flat, with colors that mean something, and marked blanks."""
+    s.val = r.choice(["tr", "br", "none", "bl"], p=[0.52, 0.32, 0.12, 0.04])
+    if s.val == "tr":
+        s.vs, s.vx, s.vy = r.uniform(0.17, 0.32), r.uniform(0.72, 0.9), r.uniform(0.7, 0.86)
+        if r.random() < 0.5:
+            s.ox, s.oy = r.uniform(-0.12, 0), r.uniform(0, 0.12)
+    s.alt = None
+    k = r.random()
+    if k < 0.22:  # white letters on a strong color
+        s.col = jitter(r, r.permutation(GAME_COLORS)[0] * r.uniform(0.45, 0.85), 15)
+        s.ink = np.full(3, r.uniform(235, 255))
+    elif k < 0.42:
+        s.colors = "points"
+        light = r.uniform(0, 0.65)
+        s.palette = [jitter(r, c, 14) * (1 - light) + 255 * light for c in r.permutation(GAME_COLORS)[:4]]
+        if r.random() < 0.6:
+            s.palette[:4] = [jitter(r, c, 10) * (1 - light) + 255 * light for c in GAME_COLORS[:4]]
+        s.ink = np.clip(r.uniform(0, 50) + r.normal(0, 6, 3), 0, 255)
+        if r.random() < 0.6:
+            s.val = r.choice(["none", "br"])
+    elif k < 0.56:
+        s.colors = "bonus"
+        s.col = jitter(r, (252, 252, 252), 3)
+        s.ink = np.full(3, r.uniform(0, 45))
+        s.label = np.full(3, 250.0) if r.random() < 0.8 else s.ink
+        s.multiply = int(r.integers(1, 4))
+    if r.random() < 0.35:  # tiles of a word touch each other
+        s.w = s.h = r.uniform(0.99, 1.04)
+        s.rad = r.choice([0, r.uniform(0, 0.2)])
+        s.bevel = s.shadow = 0
+    s.marks = {"none": ["ink", "col", "col"]}.get(
+        s.val, ["points", "points", "zero", "zero", "zero", "zero ink", "zero col", "zero dot", "points ink", "points col"]
+    )
+    s.marks = set(str(r.choice(s.marks)).split())
+    if s.colors == "points" and "ink" in s.marks:  # no ink stands out on every color
+        s.marks = s.marks - {"ink"} | {"col"}
+    base = s.palette[0] if s.colors == "points" else s.col
+    s.blank_ink = jitter(r, [(80, 30, 210), (60, 120, 210), (150, 150, 150), (200, 40, 40)][r.integers(4)], 25)
+    if lum(base) < 130:
+        s.blank_ink = jitter(r, [(255, 220, 90), (170, 215, 255), (170, 170, 170)][r.integers(3)], 15)
+    s.blank_col = jitter(r, [(255, 255, 255), (215, 215, 215), (190, 195, 205)][r.integers(3)], 5)
+    if np.abs(s.blank_col - base).max() < 45:
+        s.blank_col = np.clip(base * r.uniform(0.6, 0.78), 0, 255)
+    s.blank_col_ink = s.ink if abs(lum(s.ink) - lum(s.blank_col)) > 90 else np.full(3, 20.0)
+    if r.random() < 0.6:
+        k = r.random()
+        if k < 0.4 and lum(base) < 235:
+            s.recent_ink = np.full(3, r.uniform(238, 255))
+        elif k < 0.7:
+            s.recent_col = np.clip(np.asarray(base) * r.uniform(0.55, 0.85), 0, 255)
+        else:
+            s.recent_col = jitter(r, r.permutation(GAME_COLORS)[0], 20)
+            if r.random() < 0.5:
+                s.recent_ink = np.full(3, 250.0) if lum(s.recent_col) < 190 else np.full(3, 20.0)
+    s.tex = np.zeros((420, 420, 3), np.float32) + np.asarray(s.col, np.float32)
+
+
+TileStyle.design = design
+
+
+def draw_star(img, cx, cy, radius, col):
+    a = np.arange(10) * math.pi / 5 - math.pi / 2
+    d = np.where(np.arange(10) % 2, 0.45, 1) * radius
+    cv2.fillPoly(img, [np.int32(np.c_[cx + d * np.cos(a), cy + d * np.sin(a)])], tuple(map(float, col)), cv2.LINE_AA)
+
+
+def draw_badge(r, img, cx, cy, radius, text, col):
+    """A circle with a score, a check mark or a question mark, which covers a corner of a tile."""
+    n = int(radius * 2) + 3
+    m = np.zeros((n * 4, n * 4), np.uint8)
+    cv2.circle(m, (n * 2, n * 2), int(radius * 4), 255, -1)
+    m = cv2.resize(m, (n, n), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+    patch = np.zeros((n, n, 3), np.float32) + np.asarray(col, np.float32)
+    fam = FAMS[r.integers(len(FAMS))]
+    size = max(6, int(radius * (1.3 if len(text) < 2 else 1.05 if len(text) == 2 else 0.8)))
+    if text == "check":
+        mark = np.int32(np.array([(0.3, 0.52), (0.44, 0.66), (0.72, 0.36)]) * n)
+        cv2.polylines(patch, [mark], False, (250.0, 250, 250), max(1, n // 8), cv2.LINE_AA)
+    else:
+        blend(patch, glyph_mask(text, font(fam[-1], 700, size), n, n, n / 2, n / 2), np.full(3, 250.0))
+    paste(img, patch, m, cx, cy, 0)
+
+
+def draw_tile(r, s, cls, tw, th, played=False, recent=False, premium=0):
+    """played: a blank with its letter, recent: a tile of the last move, premium: the bonus under the tile."""
     S = 2
     W, H = tw * S, th * S
     y, x = r.integers(420 - H), r.integers(420 - W)
     t = s.tex[y : y + H, x : x + W].copy()
     t += r.normal(0, s.tone)
     ink = s.ink
+    points = int(s.points[cls - 2]) if cls > 1 else 0
+    if s.colors != "one" and cls > 0:
+        if s.colors == "points":
+            t[:] = s.palette[min(points, 4) - 1 if cls > 1 else 0]
+        elif premium:
+            t[:] = s.premium_cols[premium - 1]
+            points = min(99, points * (s.multiply if r.random() < 0.7 else 1))
+    if recent and s.recent_col is not None:
+        t[:] = s.recent_col
+    if recent and s.recent_ink is not None:
+        ink = s.recent_ink
+    if played:
+        points = 0
+        if "col" in s.marks:
+            t[:], ink = s.blank_col, s.blank_col_ink
+        if "ink" in s.marks:
+            ink = s.blank_ink
+    if s.app and lum(ink) > 128 and lum(t.mean((0, 1))) > 205:
+        ink = np.full(3, 20.0)
     if s.alt is not None and r.random() < 0.12:
         t = t * 0.1 + 0.9 * s.alt.astype(np.float32)
         ink = np.full(3, 15.0) if lum(s.alt) > 70 or r.random() < 0.3 and lum(s.alt) > 35 else np.full(3, 240.0)
@@ -296,8 +419,9 @@ def draw_tile(r, s, cls, tw, th):
         if s.wood and r.random() < 0.15:
             m = m * np.clip(0.75 + 0.5 * cv2.resize(r.normal(size=(H, 5)).astype(np.float32), (W, H)), 0, 1)
         blend(t, m * op, ink)
-        if s.val != "none" and not (s.blank_letter and r.random() < 0.05):
-            pts = str(r.choice([1, 1, 1, 1, 2, 3, 4, 5, 8, 10, 0, 6, 7, 9]))
+        worn = not s.app and s.blank_letter and r.random() < 0.05
+        if s.val != "none" and not worn and not (played and "points" in s.marks):
+            pts = str(points)
             f2 = font(s.path, s.weight, max(8, int(s.vs * H / 0.71) // 2 * 2))
             for p in ["br", "bl"] if s.val == "both" else [s.val]:
                 cx = W * (s.vx if p[1] == "r" else 1 - s.vx)
@@ -307,7 +431,12 @@ def draw_tile(r, s, cls, tw, th):
                 mm = glyph_mask(pts, f2, H, W, cx, cy)
                 if s.val == "both":
                     mm = np.roll(mm, int(r.integers(-3, 4)), 0)
-                blend(t, mm * op, ink if s.val != "both" or r.random() < 0.5 else (150, 30, 20))
+                blend(t, mm * op * s.points_opacity, ink if s.val != "both" or r.random() < 0.5 else (150, 30, 20))
+        if played and "dot" in s.marks:
+            cv2.circle(t, (int(W * 0.15), int(H * 0.15)), max(2, int(W * r.uniform(0.05, 0.08))), (190, 25, 25), -1)
+        if premium and s.colors == "bonus" and s.premium_text:
+            f2 = font(s.path, 800, max(8, int(H * 0.3) // 2 * 2))
+            blend(t, glyph_mask(s.premium_text[premium - 1], f2, H, W, W * 0.24, H * 0.18), s.label)
     return cv2.resize(np.clip(t, 0, 255), (tw, th), interpolation=cv2.INTER_AREA)
 
 
@@ -365,8 +494,44 @@ def premium_text(r):
     return "big"
 
 
+def last_move(r, lab):
+    """Cells of one word, which many games highlight."""
+    ys, xs = np.nonzero(lab)
+    if len(ys) == 0:
+        return []
+    k = r.integers(len(ys))
+    j, i = int(ys[k]), int(xs[k])
+    dj, di = (0, 1) if r.random() < 0.5 else (1, 0)
+    inside = lambda a, b: 0 <= a < lab.shape[0] and 0 <= b < lab.shape[1] and lab[a, b] > 0
+    while inside(j - dj, i - di):
+        j, i = j - dj, i - di
+    word = []
+    while inside(j, i):
+        word.append((j, i))
+        j, i = j + dj, i + di
+    return word
+
+
+def mark_move(r, cv, move, x0, y0, cw, ch):
+    (j, i), (b, a) = move[0], move[-1]
+    X, Y, X1, Y1 = x0 + i * cw, y0 + j * ch, x0 + (a + 1) * cw, y0 + (b + 1) * ch
+    col = jitter(r, r.permutation([(120, 200, 50), (60, 180, 70), (250, 200, 40), (60, 120, 240), (240, 240, 80)])[0], 15)
+    if r.random() < 0.4:
+        cv2.rectangle(cv, (X, Y), (X1, Y1), tuple(map(float, col)), int(r.integers(2, 6)))
+        if r.random() < 0.3:
+            draw_badge(r, cv, X, Y, C * r.uniform(0.2, 0.32), "check", col)
+    if r.random() < 0.5:
+        k = r.random()
+        text, size = ("?", r.uniform(0.12, 0.18)) if k < 0.25 else (str(int(r.integers(2, 110))), r.uniform(0.2, 0.36))
+        if k > 0.5:
+            col = jitter(r, [(50, 60, 70), (30, 60, 200), (225, 60, 50), (70, 180, 80)][r.integers(4)], 15)
+        x, y = [(X1, Y1), (X1, Y1), (X1, Y), (X, Y)][r.integers(4)]
+        inset = r.uniform(-0.02, 0.16) * C
+        draw_badge(r, cv, x - inset if x == X1 else x + inset, y - inset if y == Y1 else y + inset, C * size, text, col)
+
+
 def render(r):
-    app = r.random() < 0.4
+    app = r.random() < 0.5
     k = r.random()
     if k < 0.62:
         rows = cols = 15
@@ -383,6 +548,10 @@ def render(r):
     mg = int(3.2 * C)
     H, W = rows * ch + 2 * mg, cols * cw + 2 * mg
     lab = layout(r, rows, cols)
+    played = np.zeros((rows, cols), bool)
+    if app and r.random() < 0.9:  # games show the letter that a blank stands for
+        played = lab == 1
+        lab = np.where(played, r.integers(2, len(CLASSES), lab.shape), lab)
     # board surface
     bk = r.random()
     if app:
@@ -484,17 +653,36 @@ def render(r):
     pc = [jitter(r, PAL[i], 22) for i in r.permutation(len(PAL))[:4]]
     pt = premium_text(r)
     ptc = np.full(3, 20.0) if r.random() < 0.5 else np.full(3, 245.0)
+    star = app and r.random() < 0.5
+    if app:
+        if r.random() < 0.4:
+            pt = str(r.choice(["none", "power", "dots"], p=[0.35, 0.55, 0.1]))
+        light = r.choice([0, r.uniform(0.2, 0.75 if pt != "power" else 0.4)])
+        strong, pc = pc, [c * (1 - light) + 255 * light for c in pc]
     ps = [
         [("DOUBLE", "WORD"), ("TRIPLE", "WORD"), ("DOUBLE", "LETTER"), ("TRIPLE", "LETTER")],
         [("DW",), ("TW",), ("DL",), ("TL",)],
         [("2W",), ("3W",), ("2L",), ("3L",)],
         [("x2",), ("x3",), ("2x",), ("3x",)],
         [("2",), ("3",), ("2",), ("3",)],
+        [("×2",), ("×3",), ("×2",), ("×3",)],
+        [("2X",), ("3X",), ("2X",), ("3X",)],
     ]
-    pset = ps[0] if pt == "words" else ps[r.integers(1, 5)]
+    pset = ps[0] if pt == "words" else ps[r.integers(1, 7)]
+    if pt == "power":  # a letter with a small digit, e.g. K³ for a triple word: like a tile, but it is a bonus
+        pc = [
+            c * (1 - light) + 255 * light
+            for c in ([jitter(r, z, 20) for z in [(120, 180, 190), (205, 165, 205), (130, 185, 130), (190, 155, 130)]])
+        ]
+        ptc = np.full(3, 248.0)
+        a, b = r.permutation(list("HKWLPSMDT"))[:2] if r.random() < 0.6 else r.permutation(["H", "K"])
+        pset = [(a + "2",), (a + "3",), (b + "2",), (b + "3",)]
     f3 = font(fp, 600, 9 if pt == "words" else 14 if pt == "short" else 24)
     rad = r.uniform(0, 0.25) * C if gap else 0
     cm = rrect(ch - lw, cw - lw, rad)
+    if app and not gap and r.random() < 0.4:  # bonuses smaller than their cells
+        z = int(C * r.uniform(0.06, 0.16))
+        cm = np.pad(rrect(ch - lw - 2 * z, cw - lw - 2 * z, r.uniform(0, 0.2) * C), z)
     cache = {}
     wl = r.integers(len(WORDS))
     nl = r.choice([1, 2, 3], p=[0.08, 0.42, 0.5])
@@ -503,7 +691,8 @@ def render(r):
         f3 = font(fp, 600, int(r.integers(6, 13)))
     elif r.random() < 0.5:
         f3 = font(fp, int(r.choice([400, 600, 800])), int(r.integers(10, 28)))
-    teeth = r.random() < 0.35
+    power = int(r.integers(18, 27))
+    teeth = r.random() < 0.35 and not app
     tcol = r.random() < 0.6
     spikes = []
     for j in range(rows):
@@ -525,7 +714,19 @@ def render(r):
                         [((i + 1) * cw - 1, Y - 3), ((i + 1) * cw - 1, Y + 3), ((i + 1) * cw + 3, Y)],
                     ):
                         spikes.append((tri, z))
-            if p and pt != "none":
+            if p and pt == "dots":
+                for a in (-6, 0, 6):
+                    for b in (-6, 0, 6):
+                        cv2.circle(reg, (reg.shape[1] // 2 + a, reg.shape[0] // 2 + b), 1, (250.0, 250, 250), -1)
+            elif p and pt == "power":
+                if p not in cache:
+                    f4 = font(fp, 700, power)
+                    cache[p] = np.maximum(
+                        glyph_mask(pset[p - 1][0][0], f4, *reg.shape[:2], cw * 0.42, ch * 0.54),
+                        glyph_mask(pset[p - 1][0][1], font(fp, 700, int(power * 0.6)), *reg.shape[:2], cw * 0.73, ch * 0.3),
+                    )
+                blend(reg, cache[p], ptc)
+            elif p and pt != "none":
                 if p not in cache:
                     if pt == "words":
                         d2, l2 = WORDS[wl][0][(p - 1) % 2], WORDS[wl][1][(p - 1) // 2]
@@ -563,6 +764,21 @@ def render(r):
             for j in range(-1, rows + 2):
                 Y = y0 + j * ch
                 cv[Y : Y + lw, x0 - cw : x1 + cw] = lc
+    if star:
+        ring = r.random() < 0.25  # a circle with a dot marks the start in some games
+        scol = jitter(r, (250, 160, 40), 25) if r.random() < 0.6 else ptc
+        for a in range(1 + int(r.integers(0, 3))):
+            j, i = (rows // 2, cols // 2) if a == 0 else (r.integers(rows), r.integers(cols))
+            if a and r.random() < 0.6:
+                cell = grid[j * ch + lw : (j + 1) * ch - lw, i * cw + lw : (i + 1) * cw - lw]
+                blend(cell, rrect(*cell.shape[:2], rad), jitter(r, (245, 220, 140), 20))
+            x, y, z = (i + 0.5) * cw, (j + 0.5) * ch, C * r.uniform(0.2, 0.36)
+            if ring:
+                center = (int(x), int(y))
+                cv2.circle(grid, center, int(z), tuple(map(float, scol)), int(r.integers(1, 4)), cv2.LINE_AA)
+                cv2.circle(grid, center, int(z * r.uniform(0.15, 0.4)), tuple(map(float, scol)), -1, cv2.LINE_AA)
+            else:
+                draw_star(grid, x, y, z, scol)
     cv[y0:y1, x0:x1] = grid
     if r.random() < 0.5:
         cv2.rectangle(
@@ -575,9 +791,12 @@ def render(r):
     # tiles
     s = TileStyle(r, app)
     for _ in range(20):
-        if np.abs(s.col - base).max() > 38:
+        if np.abs(s.col - base).max() > 38 and not (pt == "power" and lum(s.ink) > 128):
             break
         s = TileStyle(r, app)
+    if app:
+        s.premium_cols = strong
+        s.premium_text = [z[0] for z in pset] if pt in ("short", "big") else None
     tw, th = int(round(s.w * cw)), int(round(s.h * ch))
     tm = rrect(th, tw, s.rad * C)
     par0 = np.zeros(2) if app else r.normal(0, 0.045, 2)
@@ -588,14 +807,16 @@ def render(r):
     side = np.zeros((th, tw, 3), np.float32) + (s.col * r.uniform(0.45, 0.8)).astype(np.float32)
     ys, xs = np.nonzero(lab)
 
-    def put(cx, cy, cls, par):
+    move = last_move(r, lab) if app else []
+
+    def put(cx, cy, cls, par, **look):
         an = r.normal(0, s.jr)
         jx, jy = r.normal(0, s.jp, 2) * C
         paste(cv, zero, shm, cx + jx + sd[0] * C, cy + jy + sd[1] * C, an)
         if abs(par).sum() > 0.02:
             paste(cv, side, tm, cx + jx, cy + jy, an)
             paste(cv, side, tm, cx + jx + par[0] * C / 2, cy + jy + par[1] * C / 2, an)
-        paste(cv, draw_tile(r, s, cls, tw, th), tm, cx + jx + par[0] * C, cy + jy + par[1] * C, an)
+        paste(cv, draw_tile(r, s, cls, tw, th, **look), tm, cx + jx + par[0] * C, cy + jy + par[1] * C, an)
 
     for j, i in zip(ys, xs):
         put(
@@ -603,7 +824,12 @@ def render(r):
             y0 + (j + 0.5) * ch,
             lab[j, i],
             par0 + par1 * np.array([(i + 0.5) / cols - 0.5, (j + 0.5) / rows - 0.5]) * 2,
+            played=bool(played[j, i]),
+            recent=(j, i) in move,
+            premium=int(pm[j, i] or (s.colors == "bonus" and r.random() < 0.25) * r.integers(1, 5)),
         )
+    if move:
+        mark_move(r, cv, move, x0, y0, cw, ch)
     if f > 1.3 * C and r.random() < 0.35:  # stray tiles / letter strip next to the board
         hz = r.random() < 0.5
         st = r.integers(0, 4)
@@ -614,7 +840,10 @@ def render(r):
             else:
                 cx, cy = x0 - 0.75 * C, y0 + (st + i + 0.5) * ch * 1.05
             put(cx, cy, int(r.integers(2, 28)), par0)
-    return np.clip(cv, 0, 255), al, lab, (x0, y0, cw, ch), app, s
+    played = played.astype(np.uint8)
+    if s.val == "none":  # a letter without points can be a used blank only in games that show points
+        played[(lab > 1) & (played == 0)] = IGNORED
+    return np.clip(cv, 0, 255), al, lab, (x0, y0, cw, ch), app, s, played
 
 
 def background(r, h, w, app, s):
@@ -655,16 +884,23 @@ def hom(H, p):
 
 
 def scene(r):
-    cv, al, lab, (x0, y0, cw, ch), app, s = render(r)
+    cv, al, lab, (x0, y0, cw, ch), app, s, played = render(r)
     rows, cols = lab.shape
+    if app and r.random() < 0.4:
+        zoomed = zoomed_scene(r, cv, lab, (x0, y0, cw, ch), s, played)
+        if zoomed:
+            return zoomed
     bw, bh = cols * cw, rows * ch
     long = int(r.uniform(600, 1300))
     asp = r.choice([1, 0.75, 1.33, 0.5625, 1.5]) * r.uniform(0.95, 1.05)
     h, w = (long, int(long * asp)) if asp <= 1 else (int(long / asp), long)
     fill = r.uniform(0.5, 0.99) if r.random() < 0.8 else r.uniform(0.36, 0.6)
+    if app and r.random() < 0.4:
+        fill = 1
     sc = fill * min(w / bw, h / bh)
-    if sc * C < 19:
-        k = r.uniform(19, 26) / (sc * C)
+    least = 13.5 if app and r.random() < 0.3 else 19
+    if sc * C < least:
+        k = r.uniform(least, least + 7) / (sc * C)
         h, w, sc = int(h * k), int(w * k), sc * k
     q = np.array([[-bw, -bh], [bw, -bh], [bw, bh], [-bw, bh]], float) / 2
     if not app:
@@ -678,7 +914,8 @@ def scene(r):
         q = p3[:, :2] * (d / (d + p3[:, 2:]))
     q *= sc
     ext = np.abs(q).max(0) * 2
-    q *= min(1, 0.99 * w / ext[0], 0.99 * h / ext[1])
+    most = 1 if app else 0.99
+    q *= min(1, most * w / ext[0], most * h / ext[1])
     ext = q.max(0) - q.min(0)
     q -= (q.max(0) + q.min(0)) / 2
     free = np.maximum(0, np.array([w, h]) - ext) / 2
@@ -729,7 +966,14 @@ def scene(r):
                 )
             m = cv2.GaussianBlur(m, (0, 0), r.uniform(2, 25)) * r.uniform(0.1, 0.5)
             im += m[..., None] * (255 - im)
-    if r.random() < 0.25:  # watermark
+    im = finish(r, im, app, sc)
+    return im, q, lab, played  # q: grid corners TL TR BR BL in image px
+
+
+def finish(r, im, app, sc):
+    """Watermarks, blur, noise and JPEG."""
+    h, w = im.shape[:2]
+    if r.random() < (0.08 if app else 0.25):  # watermark
         fam = FAMS[r.integers(len(FAMS))]
         wm = Image.new("L", (w, h), 0)
         d = ImageDraw.Draw(wm)
@@ -749,7 +993,86 @@ def scene(r):
     im = np.clip(im, 0, 255).astype(np.uint8)
     if r.random() < 0.75:
         im = cv2.imdecode(cv2.imencode(".jpg", im[..., ::-1], [1, int(r.integers(45, 96))])[1], 1)[..., ::-1]
-    return im, q, lab  # q: grid corners TL TR BR BL in image px
+    return im
+
+
+def zoomed_scene(r, cv, lab, geometry, s, played):
+    """A part of a board in the window of a game, with its panels around and over the board. Cells cut by the edge of
+    the window count as a part of the board only if most of them is visible."""
+    x0, y0, cw, ch = geometry
+    rows, cols = lab.shape
+    k = r.random()
+    if k < 0.55:  # phone
+        w = int(r.uniform(320, 900))
+        h = int(w * r.uniform(1.5, 2.2))
+        left, right, top, bottom = 0, w, int(h * r.uniform(0.05, 0.3)), int(h * r.uniform(0.6, 0.9))
+    else:
+        w = int(r.uniform(600, 1400))
+        h = int(w * r.uniform(0.5, 1))
+        left, top = (int(z * r.choice([0, r.uniform(0, 0.12)])) for z in (w, h))
+        right, bottom = (int(z * (1 - r.choice([0, r.uniform(0, 0.15)]))) for z in (w, h))
+    vw, vh = right - left, bottom - top
+    lo = max(17 * cw / C, vw / min(cols * r.uniform(0.6, 1.0), 26))
+    size = min(lo * r.uniform(1, 1.5), vw / 7.3)
+    sc = size / cw
+    nx, ny = vw / size, vh / (ch * sc)
+    if ny > rows:
+        ny, bottom = rows, top + int(rows * ch * sc)
+    if nx > cols or min(nx, ny) < 7.2 or size < 14:
+        return None
+    ox, oy = r.uniform(0, cols - nx), r.uniform(0, rows - ny)
+    if r.random() < 0.3:
+        ox = r.choice([0, cols - nx])
+    if r.random() < 0.3:
+        oy = r.choice([0, rows - ny])
+    i0, i1 = max(0, math.ceil(ox - 0.4)), min(cols, math.floor(ox + nx + 0.4))
+    j0, j1 = max(0, math.ceil(oy - 0.4)), min(rows, math.floor(oy + ny + 0.4))
+    if min(i1 - i0, j1 - j0) < 7:
+        return None
+    X, Y = left - ox * size, top - oy * ch * sc
+    H = np.array([[sc, 0, X - x0 * sc], [0, sc, Y - y0 * sc], [0, 0, 1]])
+    if sc < 0.7:
+        cv = cv2.GaussianBlur(cv, (0, 0), 0.45 / sc)
+    board = cv2.warpPerspective(cv, H, (w, h), flags=cv2.INTER_LINEAR)
+    im = background(r, h, w, True, s)
+    im[top:bottom, left:right] = board[top:bottom, left:right]
+    cover = np.zeros((h, w), np.float32)
+    if r.random() < 0.5:  # the rack is right below the board, and its tiles can be as big as those on the board
+        z = int(min(size * r.choice([r.uniform(0.85, 1.15), r.uniform(1.15, 1.9)]), w / 7.2))
+        y = bottom + z * r.uniform(0.5, 0.9)
+        if r.random() < 0.7:
+            cv2.rectangle(im, (0, bottom), (w, int(y + z)), tuple(map(float, rand_col(r))), -1)
+        for a in range(7):
+            if r.random() < 0.85 and y + z / 2 < h:
+                tile = cv2.resize(draw_tile(r, s, int(r.integers(1, 28)), C, C), (z, z), interpolation=cv2.INTER_AREA)
+                paste(im, tile, rrect(z, z, s.rad * z), left + z * (a + 0.6) * r.uniform(1, 1.01), y, 0)
+    for _ in range(int(r.choice([0, 1, 2, 3, 5], p=[0.35, 0.2, 0.2, 0.15, 0.1]))):
+        pw, ph = int(vw * r.uniform(0.08, 0.45)), int(vh * r.uniform(0.05, 0.22))
+        px = [left, right - pw, left + (vw - pw) // 2, left + int(r.uniform(0, vw - pw))][r.integers(4)]
+        py = [top, bottom - ph, top + int(r.uniform(0, vh - ph))][r.choice(3, p=[0.45, 0.45, 0.1])]
+        m = rrect(ph, pw, r.choice([0, r.uniform(0, 0.3)]) * min(ph, pw))
+        blend(im[py : py + ph, px : px + pw], m, rand_col(r))
+        if r.random() < 0.6:
+            text = str(r.choice(["PLAY", "SHUFFLE", "50", "PLAYERS", "Your turn", "Score 123", "+8", "Anna 120"]))
+            f = font(FAMS[r.integers(len(FAMS))][0], 700, int(max(8, ph * r.uniform(0.25, 0.6))))
+            blend(im[py : py + ph, px : px + pw], glyph_mask(text, f, ph, pw, pw / 2, ph / 2), rand_col(r))
+        elif r.random() < 0.6:
+            z = int(min(ph * 0.85, pw / 5, 80))
+            for a in range(int(pw / z / 1.1) if z > 12 else 0):
+                tile = cv2.resize(draw_tile(r, s, int(r.integers(2, 28)), C, C), (z, z), interpolation=cv2.INTER_AREA)
+                paste(im, tile, rrect(z, z, s.rad * z), px + (a + 0.6) * z * 1.08, py + ph / 2, 0)
+        cover[py : py + ph, px : px + pw] = 1
+    sub = lambda a: a[j0:j1, i0:i1].copy()
+    lab, played = sub(lab), sub(played)
+    q = np.array([[i0, j0], [i1, j0], [i1, j1], [i0, j1]], float) * [size, ch * sc] + [X, Y]
+    G = cv2.getPerspectiveTransform(np.float32([[0, 0], [i1 - i0, 0], [i1 - i0, j1 - j0], [0, j1 - j0]]) * 8, np.float32(q))
+    hidden = cv2.warpPerspective(
+        cover, G, ((i1 - i0) * 8, (j1 - j0) * 8), flags=cv2.INTER_NEAREST | cv2.WARP_INVERSE_MAP
+    )
+    hidden = hidden.reshape(j1 - j0, 8, i1 - i0, 8).mean((1, 3))
+    lab[hidden > 0.6] = 0
+    lab[(hidden > 0.12) & (hidden <= 0.6)] = -1
+    return finish(r, im, True, sc), q, lab, np.where(lab > 1, played, 0)
 
 
 def warp(im, H, size):
@@ -798,7 +1121,7 @@ def rect_view(quad, m=0.1):
 
 
 def sample(r, ncell, full=True):
-    im, q, lab = scene(r)
+    im, q, lab, played = scene(r)
     rows, cols = lab.shape
     views, quads = [], []
     if full:
@@ -813,7 +1136,7 @@ def sample(r, ncell, full=True):
     f = lab.ravel()
     t = np.flatnonzero(f > 0)
     e = np.flatnonzero(f == 0)
-    nt = min(len(t), int(ncell * 0.8))
+    nt = min(len(t), int(ncell * 0.7))
     ne = min(len(e), ncell - nt)
     idx = np.r_[r.permutation(t)[:nt], r.permutation(e)[:ne]]
     idx = np.resize(idx, ncell)
@@ -840,7 +1163,7 @@ def sample(r, ncell, full=True):
             borderMode=cv2.BORDER_CONSTANT,
             borderValue=(114, 114, 114),
         )
-    return views, quads, (rows, cols), crops, f[idx]
+    return views, quads, (rows, cols), crops, f[idx], played.ravel()[idx]
 
 
 if __name__ == "__main__":
@@ -858,6 +1181,7 @@ if __name__ == "__main__":
         mk("crops", (N * NC, CROP, CROP, 3), np.uint8),
         mk("labels", (N * NC,), np.uint8),
     )
+    P = mk("played", (N * NC,), np.uint8)
 
     def job(a):
         lo, hi = a
@@ -865,7 +1189,7 @@ if __name__ == "__main__":
             k = 0
             while True:
                 try:
-                    v, q, d, c, l = sample(np.random.default_rng([seed, i, k]), NC, full)
+                    v, q, d, c, l, u = sample(np.random.default_rng([seed, i, k]), NC, full)
                     break
                 except Exception as e:
                     k += 1
@@ -880,11 +1204,12 @@ if __name__ == "__main__":
             D[i] = d
             X[i * NC : (i + 1) * NC] = c
             Y[i * NC : (i + 1) * NC] = l
+            P[i * NC : (i + 1) * NC] = u
         return hi - lo
 
-    with Pool(24) as p:
+    with Pool(24) as pool:
         n = 0
-        for c in p.imap_unordered(job, [(i, min(N, i + 20)) for i in range(0, N, 20)]):
+        for c in pool.imap_unordered(job, [(i, min(N, i + 20)) for i in range(0, N, 20)]):
             n += c
             if n % 2000 < 20:
                 print(n, flush=True)

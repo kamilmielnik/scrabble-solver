@@ -96,7 +96,7 @@ def loss(o, q, r):
 bs = 32
 n = N // bs
 o = torch.optim.AdamW(m.parameters(), 2e-3, weight_decay=0.01)
-sch = torch.optim.lr_scheduler.OneCycleLR(o, 3e-3, ep * n, pct_start=0.1)
+sch = torch.optim.lr_scheduler.OneCycleLR(o, 1.5e-3 if len(sys.argv) > 3 else 3e-3, ep * n, pct_start=0.1)
 from concurrent.futures import ThreadPoolExecutor
 
 ex = ThreadPoolExecutor(6)

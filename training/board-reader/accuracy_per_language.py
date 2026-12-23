@@ -20,7 +20,7 @@ T = {
     "Spanish": (L - set("KW")) | {"Ñ", "CH", "LL", "RR"},
     "Catalan": (L - set("KQWY")) | {"Ç", "L·L", "NY", "QU"},
 }
-m = Cell(len(CLASSES))
+m = Cell(len(CLASSES) + 1)
 m.load_state_dict(torch.load(sys.argv[1], map_location="cpu"))
 m.eval().cuda()
 X = torch.from_numpy(np.load("data/val/crops.npy"))
@@ -28,7 +28,7 @@ Y = torch.from_numpy(np.load("data/val/labels.npy")).long()
 with torch.no_grad():
     O = torch.cat(
         [m(X[i : i + 2048].cuda().permute(0, 3, 1, 2).float() / 255 - 0.5).cpu() for i in range(0, len(X), 2048)]
-    )
+    )[:, :-1]
 for n, t in T.items():
     ok = torch.tensor([i < 2 or c in t for i, c in enumerate(CLASSES)])
     k = ok[Y] & (Y > 1)

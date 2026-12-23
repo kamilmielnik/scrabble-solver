@@ -1,4 +1,7 @@
-"""The two networks: Locator finds the board and its grid, Cell reads one square."""
+"""The two networks: Locator finds the board and its grid, Cell reads one square.
+
+Cell has one more output than there are classes: whether the letter is on a used blank, as games mark it.
+"""
 
 import torch
 import torch.nn.functional as F

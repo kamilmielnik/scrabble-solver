@@ -5,7 +5,8 @@ The app fills the board from an image with two small neural networks that run in
 published package, and nothing here runs in CI.
 
 - **Locator** finds the corners of the board and the lines between its cells.
-- **Cells** reads one cell at a time: empty, a blank, or one of 49 letters and digraphs.
+- **Cells** reads one cell at a time: empty, a blank, or one of 49 letters and digraphs. It also tells whether a letter
+  is on a used blank, which games mark with no points, a `0`, or another color.
 
 Both learned only from boards drawn by `generate.py`. Real photos are used only to check the result.
 
@@ -29,9 +30,9 @@ weights:
 
 ```shell
 export OMP_NUM_THREADS=1 # generate.py starts one process per CPU core
-python generate.py data/val 600 777
-python generate.py data/cells 9000 8 cells
-python train_cells.py 8 cells.pt data/cells:600000 --start weights/cells.pt
+python generate.py data/val 600 778
+python generate.py data/cells 8000 200 cells
+python train_cells.py 8 cells.pt cells:800000 --start weights/cells.pt
 python accuracy_per_language.py cells.pt
 ```
 
@@ -41,13 +42,15 @@ Then replace `weights/cells.pt`, run `python export.py`, which writes the models
 bun evaluate.ts
 ```
 
-It reads the images in `images/` and compares them with your transcriptions (see the comment in `evaluate.ts`).
+It reads the images in `images/` and its subdirectories, and compares them with your transcriptions (see the comment in `evaluate.ts`).
 
 A new letter also needs a new class in `generate.py`, and training from scratch, without `--start`. After that, set
 `boardImages` of the language in `packages/scrabble-solver/src/i18n/constants.ts`. A unit test fails if that flag does
 not match the letters that the network knows.
 
 ## How the current weights were made
+
+The first version, trained from scratch, saw few boards of games:
 
 ```shell
 python generate.py data/val 600 777
@@ -57,14 +60,35 @@ python train_locator.py 6 weights/locator.pt
 python generate.py data/cells 9000 5 cells
 python generate.py data/cells2 9000 6 cells
 python generate.py data/cells3 6000 7 cells
-python train_cells.py 14 first.pt data/cells:900000
-python train_cells.py 8 second.pt data/cells2:600000 data/cells:300000 --start first.pt
-python train_cells.py 7 third.pt data/cells3:600000 data/cells2:300000 --start second.pt
+python train_cells.py 14 first.pt cells:900000
+python train_cells.py 8 second.pt cells2:600000 cells:300000 --start first.pt
+python train_cells.py 7 third.pt cells3:600000 cells2:300000 --start second.pt
 python average.py weights/cells.pt first.pt:0.25 second.pt:0.35 third.pt:0.4
 ```
 
+The second one continued from it, after `generate.py` learned to draw boards of games: tiles in many colors, used
+blanks, bonuses that look like letters, zoomed boards, panels and racks:
+
+```shell
+python generate.py data/train 12000 101
+python generate.py data/cells 8000 102 cells
+python train_locator.py 6 locator1.pt weights/locator.pt
+python train_cells.py 8 first.pt cells:800000 --start weights/cells.pt
+
+python generate.py data/val 600 778
+python generate.py data/train 12000 103
+python generate.py data/cells 8000 104 cells
+python generate.py data/cells2 8000 105 cells
+python train_locator.py 9 weights/locator.pt locator1.pt
+python train_cells.py 12 a.pt cells:800000 --start first.pt
+python train_cells.py 8 b.pt train:800000 --start a.pt
+python average.py ab.pt a.pt:0.5 b.pt:0.5
+python train_cells.py 11 c.pt cells2:600000 cells:200000 --start ab.pt
+python average.py weights/cells.pt a.pt:0.2 b.pt:0.3 c.pt:0.5
+```
+
 Running this again gives similar networks, not identical ones, because `generate.py` was improved between the data sets.
-The data sets take 24 GB.
+The data sets of the second version take 20 GB. Both networks do not fit in 8 GB of GPU memory at the same time.
 
 ## Other files
 
@@ -74,4 +98,5 @@ The data sets take 24 GB.
   bunx --package assemblyscript@0.28.21 asc kernels.ts -O3 --noAssert --enable simd --runtime stub --initialMemory 1600 -o ../../packages/scrabble-solver/src/board-reader/models/kernels.wasm
   ```
 
-- `render_fixture.py` renders `packages/scrabble-solver/src/test/board.jpg`, the image that the tests of the app read.
+- `render_fixture.py` renders `packages/scrabble-solver/src/test/board.jpg`, the image that the tests of the app
+  read. `screenshot.png` next to it is a screenshot of the app with the same board.

@@ -1,4 +1,4 @@
-"""Usage: python export.py [OUTPUT_DIRECTORY]
+"""Usage: python export.py [OUTPUT_DIRECTORY [WEIGHTS_DIRECTORY]]
 
 Writes weights/*.pt as the int8 models that the app downloads. Batch normalization is folded into the convolutions.
 File format: [uint32 header length][JSON header][int8 weights, float32 scales and biases].
@@ -18,6 +18,7 @@ from networks import *
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else HERE + "/../../packages/scrabble-solver/src/board-reader/models"
+WEIGHTS = sys.argv[2] if len(sys.argv) > 2 else HERE + "/weights"
 
 
 def export(net, seq, path, classes=None):
@@ -74,12 +75,12 @@ def export(net, seq, path, classes=None):
     print(path, len(h) + len(blob), "bytes")
 
 
-c = Cell(len(CLASSES))
-c.load_state_dict(torch.load(HERE + "/weights/cells.pt", map_location="cpu"))
+c = Cell(len(CLASSES) + 1)
+c.load_state_dict(torch.load(WEIGHTS + "/cells.pt", map_location="cpu"))
 c.eval()
 export(c, [c.f, c.l], OUT + "/cells.bin", CLASSES)
 l = Locator()
-l.load_state_dict(torch.load(HERE + "/weights/locator.pt", map_location="cpu"))
+l.load_state_dict(torch.load(WEIGHTS + "/locator.pt", map_location="cpu"))
 l.eval()
 export(
     l,

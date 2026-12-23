@@ -45,7 +45,7 @@ def render_photo(r):
 
 generate.layout = lambda _r, rows, columns: labels if (rows, columns) == labels.shape else np.zeros((rows, columns), int)
 generate.render = render_photo
-image, _, _ = generate.scene(np.random.default_rng(seed))
+image, *_ = generate.scene(np.random.default_rng(seed))
 scale = min(1, 900 / max(image.shape))
 image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
 cv2.imwrite(OUTPUT, image[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 85])
