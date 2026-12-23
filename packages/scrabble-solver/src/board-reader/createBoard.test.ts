@@ -2,6 +2,8 @@ import { getConfig } from '@scrabble-solver/configs';
 import { type Config, Game, Locale } from '@scrabble-solver/types';
 import { describe, expect, it } from 'bun:test';
 
+import { isBoardValid } from '../api/isBoardValid';
+
 import { type BoardImageError } from './BoardImageError';
 import { createBoard } from './createBoard';
 import { BLANK_TILE, EMPTY } from './recognition/constants';
@@ -48,6 +50,30 @@ describe('createBoard', () => {
 
     expect(board.center.tile.character).toBe(tile);
     expect(board.center.tile.isBlank).toBe(false);
+  });
+
+  it.each([
+    ['along a row', { '5,7': 'C', '6,7': 'A', '7,7': 'L', '8,7': 'L', '9,7': 'E' }],
+    ['along a column', { '7,5': 'C', '7,6': 'A', '7,7': 'L', '7,8': 'L', '7,9': 'E' }],
+    ['next to another one', { '7,7': 'L', '7,8': 'L', '8,7': 'L', '8,8': 'L' }],
+    ['at the edge', { '13,14': 'L', '14,13': 'R', '14,14': 'R' }],
+  ])('joins tiles that spell a digraph %s, so that the board can be solved', (_name, tiles) => {
+    const spanish = getConfig(Game.Scrabble, Locale.ES_ES);
+    const board = createBoard(createCells(15, 15, tiles), spanish);
+
+    expect(isBoardValid(board.toJson(), spanish)).toBe(true);
+    expect(board.getTilesCount()).toBeLessThan(Object.keys(tiles).length);
+  });
+
+  it('joins a digraph into its first cell, which stays a blank', () => {
+    const cells = createCells(15, 15, { '7,7': 'L', '8,7': 'L', '9,7': 'A' });
+    cells[7][7].isUsedBlank = true;
+    const [, , , , , , , digraph, cleared, next] = createBoard(cells, getConfig(Game.Scrabble, Locale.ES_ES)).rows[7];
+
+    expect(digraph.tile.toJson()).toEqual({ character: 'll', isBlank: true });
+    expect(cleared.hasTile()).toBe(false);
+    expect(cleared.isEmpty).toBe(true);
+    expect(next.tile.character).toBe('a');
   });
 
   it.each(Object.values(Locale))('marks unread blanks of %s with a character that is no tile', (locale) => {

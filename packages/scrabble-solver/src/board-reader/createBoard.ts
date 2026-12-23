@@ -1,6 +1,7 @@
 import { type Config, Board, Cell, Tile } from '@scrabble-solver/types';
 
 import { BoardImageError } from './BoardImageError';
+import { joinDigraphs } from './joinDigraphs';
 import { BLANK_TILE, EMPTY } from './recognition/constants';
 import { type RecognizedCell } from './recognition/types';
 
@@ -37,6 +38,8 @@ export function createBoard(cells: RecognizedCell[][], config: Config): Board {
       board.updateCell(x, y, () => new Cell({ isEmpty: false, tile, x, y }));
     });
   });
+
+  joinDigraphs(board, config);
 
   return board;
 }
