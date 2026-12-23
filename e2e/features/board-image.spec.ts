@@ -52,6 +52,24 @@ test.describe('Filling the board from an image', () => {
     await expectTilesFromImage(page);
   });
 
+  test('keeps the size of the button while the image is being read', async ({ page }) => {
+    const button = getButton(page);
+    const getSizes = await button.evaluateHandle((element) => {
+      const sizes = new Set<string>();
+      const addSize = () => {
+        const { height, width } = element.getBoundingClientRect();
+        sizes.add(`${width}x${height}`);
+      };
+      new ResizeObserver(addSize).observe(element);
+      return () => Array.from(sizes);
+    });
+    await page.getByTestId('board-image-input').setInputFiles(IMAGE);
+
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    await expectTilesFromImage(page);
+    expect(await getSizes.evaluate((get) => get())).toHaveLength(1);
+  });
+
   test('keeps the board and explains when there is no board in the image', async ({ page }) => {
     await Lib.typeBoard(page, 'old', 'horizontal');
     await page.getByTestId('board-image-input').setInputFiles('packages/scrabble-solver/public/icons/favicon-128.png');
