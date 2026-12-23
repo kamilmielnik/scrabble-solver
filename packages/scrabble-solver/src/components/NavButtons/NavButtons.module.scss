@@ -35,6 +35,14 @@
   }
 }
 
+// The prerendered page is in English, so it has the button also for languages without `LOCALE_FEATURES.boardImages`.
+// Hiding it by the language that `_document` sets before first paint keeps other buttons in place during hydration.
+.boardImageButton {
+  [lang='fa-IR'] & {
+    display: none;
+  }
+}
+
 .fullNav {
   @include media('<s') {
     display: none;

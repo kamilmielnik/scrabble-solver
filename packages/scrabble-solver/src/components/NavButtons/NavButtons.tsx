@@ -52,7 +52,9 @@ const NavButtonsBase: FunctionComponent<Props> = ({
           onClick={onClear}
         />
 
-        {LOCALE_FEATURES[locale].boardImages && <BoardImageButton className={styles.button} />}
+        {LOCALE_FEATURES[locale].boardImages && (
+          <BoardImageButton className={classNames(styles.button, styles.boardImageButton)} />
+        )}
       </div>
 
       <div className={styles.separator} />

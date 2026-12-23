@@ -87,6 +87,22 @@ test.describe('Boot', () => {
     });
   });
 
+  test('keeps the header in place during hydration in a language without board images', async ({ page }) => {
+    const firstButton = page.getByRole('navigation').getByRole('button').first();
+    const scripts = '**/_next/static/chunks/**';
+    await Lib.persistSettings(page, { game: 'scrabble', locale: 'fa-IR' });
+    await page.route(scripts, (route) => route.abort());
+    await Lib.visitIndex(page);
+    const prerenderedBox = await firstButton.boundingBox();
+    await page.unroute(scripts);
+    await page.reload();
+    // Only hydration removes the button that fills the board from an image
+    await expect(page.getByTestId('board-image-input')).toHaveCount(0);
+
+    expect(prerenderedBox).not.toBeNull();
+    expect(await firstButton.boundingBox()).toEqual(prerenderedBox);
+  });
+
   test('reveals the persisted board after hydration, with every cell in place', async ({ page }) => {
     await Lib.persistSettings(page, { game: 'super-scrabble', locale: 'en-US' });
     await Lib.visitIndex(page);
