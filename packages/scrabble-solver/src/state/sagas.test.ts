@@ -28,6 +28,11 @@ import type * as solveModule from './solve';
 import type { RootState } from './types';
 import type * as verifyModule from './verify';
 
+interface ReadBoardResult {
+  board: Board;
+  isPartial: boolean;
+}
+
 const SUBMIT_DELAY = 150;
 
 const sdk = {
@@ -44,8 +49,8 @@ const idle = {
 };
 
 const { BoardImageError }: typeof boardImageErrorModule = await import('../board-reader/BoardImageError');
-const readBoard = mock((_image: Blob, _config: unknown, _signal: AbortSignal): Promise<Board> =>
-  Promise.resolve(Board.create(15, 15)),
+const readBoard = mock((_image: Blob, _config: unknown, _signal: AbortSignal): Promise<ReadBoardResult> =>
+  Promise.resolve({ board: Board.create(15, 15), isPartial: false }),
 );
 
 await mock.module('@/sdk', () => sdk);
@@ -60,7 +65,7 @@ const { setViewport }: typeof testMediaModule = await import('../test/media');
 const { createTestStore }: typeof testStoreModule = await import('../test/store');
 const { initialize, reset }: typeof actionsModule = await import('./actions');
 const { boardSlice }: typeof boardModule = await import('./board');
-const { boardImageSlice }: typeof boardImageModule = await import('./boardImage');
+const { boardImageInitialState, boardImageSlice }: typeof boardImageModule = await import('./boardImage');
 const { cellFiltersSlice }: typeof cellFiltersModule = await import('./cellFilters');
 const { dictionarySlice }: typeof dictionaryModule = await import('./dictionary');
 const { hoveredWordSlice }: typeof hoveredWordModule = await import('./hoveredWord');
@@ -152,7 +157,7 @@ describe('filling the board from an image', () => {
   });
 
   it('replaces the board, keeps the rack, and verifies the words', async () => {
-    readBoard.mockResolvedValue(board);
+    readBoard.mockResolvedValue({ board, isPartial: true });
     const store = setup({
       board: Board.fromStringArray(['old']),
       cellFilters: [{ type: 'include', x: 1, y: 1 }],
@@ -167,7 +172,7 @@ describe('filling the board from an image', () => {
 
     expect(readBoard).toHaveBeenCalledWith(image, getConfig(Game.Scrabble, Locale.EN_US), expect.any(AbortSignal));
     expect(store.getState()).toMatchObject({
-      boardImage: { error: undefined, isLoading: false },
+      boardImage: { error: undefined, isLoading: false, isPartial: true },
       cellFilters: [],
       hoveredWord: { word: null },
       rack: ['a', 'b', null],
@@ -189,12 +194,12 @@ describe('filling the board from an image', () => {
     await flushMicrotasks();
 
     expect(store.getState().board).toBe(board);
-    expect(store.getState().boardImage).toEqual({ error: reason, isLoading: false });
+    expect(store.getState().boardImage).toEqual({ error: reason, isLoading: false, isPartial: false });
   });
 
   it('uses only the last image', async () => {
-    const first = createDeferred<Board>();
-    readBoard.mockReturnValueOnce(first.promise).mockResolvedValueOnce(board);
+    const first = createDeferred<ReadBoardResult>();
+    readBoard.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ board, isPartial: false });
     const store = setup();
 
     store.dispatch(boardImageSlice.actions.submit(image));
@@ -202,7 +207,7 @@ describe('filling the board from an image', () => {
 
     expect(readBoard.mock.calls.map(([, , signal]) => signal.aborted)).toEqual([true, false]);
     await flushMicrotasks();
-    first.resolve(Board.create(15, 15));
+    first.resolve({ board: Board.create(15, 15), isPartial: false });
     await flushMicrotasks();
 
     expect(store.getState().board).toBe(board);
@@ -213,7 +218,7 @@ describe('filling the board from an image', () => {
     ['a change of the game', () => settingsSlice.actions.changeGame(Game.SuperScrabble)],
     ['a change of the language', () => settingsSlice.actions.changeLocale(Locale.PL_PL)],
   ])('is canceled by %s', async (_name, createAction) => {
-    const deferred = createDeferred<Board>();
+    const deferred = createDeferred<ReadBoardResult>();
     readBoard.mockReturnValue(deferred.promise);
     const store = setup();
 
@@ -221,19 +226,23 @@ describe('filling the board from an image', () => {
     store.dispatch(createAction());
 
     expect(readBoard.mock.calls[0][2].aborted).toBe(true);
-    deferred.resolve(board);
+    deferred.resolve({ board, isPartial: true });
     await flushMicrotasks();
 
+    expect(store.getState().boardImage.isPartial).toBe(false);
     expect(store.getState().boardImage.isLoading).toBe(false);
     expect(store.getState().board).not.toBe(board);
   });
 
-  it('hides the error once the user edits the board', () => {
-    const store = setup({ boardImage: { error: 'not-found', isLoading: false } });
+  it.each([
+    ['the error', { error: 'not-found' as const }],
+    ['the warning', { isPartial: true }],
+  ])('hides %s once the user edits the board', (_name, state) => {
+    const store = setup({ boardImage: { ...boardImageInitialState, ...state } });
 
     store.dispatch(boardSlice.actions.changeCellValue({ value: 'a', x: 1, y: 1 }));
 
-    expect(store.getState().boardImage.error).toBeUndefined();
+    expect(store.getState().boardImage).toEqual(boardImageInitialState);
   });
 });
 

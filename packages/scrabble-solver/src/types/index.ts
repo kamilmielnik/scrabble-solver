@@ -95,6 +95,7 @@ export type TranslationKey =
   | 'board-image.error.not-found'
   | 'board-image.error.too-big'
   | 'board-image.error.unreadable'
+  | 'board-image.partial'
   | 'board-image'
   | 'cell.enter-word'
   | 'cell.filter-cell.exclude'

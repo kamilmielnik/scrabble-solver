@@ -3,6 +3,7 @@
   "board-image.error.not-found": "Resimde taş bulunan bir tahta bulunamadı.",
   "board-image.error.too-big": "Resimdeki tahta seçilen oyun için çok büyük.",
   "board-image.error.unreadable": "Resim açılamadı.",
+  "board-image.partial": "Tahtanın yalnızca bir kısmı bulundu. Taşların konumunu kontrol edin.",
   "board-image": "Tahtayı bir resimden doldur",
   "cell.enter-word": "Kelimeyi girin",
   "cell.filter-cell.exclude": "Hedefi hariç tut",

@@ -3,6 +3,7 @@
   "board-image.error.not-found": "Nu a fost gasita nici o tabla cu piese in imagine.",
   "board-image.error.too-big": "Tabla din imagine este prea mare pentru jocul selectat.",
   "board-image.error.unreadable": "Imaginea nu a putut fi deschisa.",
+  "board-image.partial": "A fost gasita doar o parte din tabla. Verifica pozitia pieselor.",
   "board-image": "Completeaza tabla dintr-o imagine",
   "cell.enter-word": "Introducere cuvant",
   "cell.filter-cell.exclude": "Excludeți destinația",

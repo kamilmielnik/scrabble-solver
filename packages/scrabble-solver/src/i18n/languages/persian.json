@@ -3,6 +3,7 @@
   "board-image.error.not-found": "صفحه‌ای با کاشی در تصویر یافت نشد.",
   "board-image.error.too-big": "صفحه‌ی داخل تصویر برای بازی انتخاب شده بزرگ است.",
   "board-image.error.unreadable": "باز کردن تصویر ممکن نشد.",
+  "board-image.partial": "فقط بخشی از صفحه پیدا شد. جای کاشی‌ها را بررسی کنید.",
   "board-image": "پر کردن صفحه از روی تصویر",
   "cell.enter-word": "کلمه را وارد کنید",
   "cell.filter-cell.exclude": "مقصد را حذف کنید",

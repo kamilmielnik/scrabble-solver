@@ -3,6 +3,7 @@
   "board-image.error.not-found": "Unable to find a board with tiles in the image.",
   "board-image.error.too-big": "The board in the image is too big for the selected game.",
   "board-image.error.unreadable": "Unable to open the image.",
+  "board-image.partial": "Only a part of the board was found. Check the position of the tiles.",
   "board-image": "Fill the board from an image",
   "cell.enter-word": "Enter word",
   "cell.filter-cell.exclude": "Exclude destination",

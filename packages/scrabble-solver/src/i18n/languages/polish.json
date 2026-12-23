@@ -3,6 +3,7 @@
   "board-image.error.not-found": "Nie udało się znaleźć planszy z płytkami na obrazie.",
   "board-image.error.too-big": "Plansza na obrazie jest za duża dla wybranej gry.",
   "board-image.error.unreadable": "Nie udało się otworzyć obrazu.",
+  "board-image.partial": "Znaleziono tylko część planszy. Sprawdź położenie płytek.",
   "board-image": "Wypełnij planszę z obrazu",
   "cell.enter-word": "Wprowadź słowo",
   "cell.filter-cell.exclude": "Wyklucz miejsce",

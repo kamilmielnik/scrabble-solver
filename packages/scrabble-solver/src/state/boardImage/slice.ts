@@ -12,24 +12,26 @@ export const boardImageSlice = createSlice({
   initialState: boardImageInitialState,
   name: 'boardImage',
   reducers: {
-    dismissError: (state) => {
-      return { ...state, error: undefined };
+    dismissAlert: (state) => {
+      return { ...state, error: undefined, isPartial: false };
     },
 
     submit: (_state, _action: PayloadAction<Blob>) => {
-      return { error: undefined, isLoading: true };
+      return { ...boardImageInitialState, isLoading: true };
     },
 
     submitFailure: (_state, action: PayloadAction<BoardImageErrorReason>) => {
-      return { error: action.payload, isLoading: false };
+      return { ...boardImageInitialState, error: action.payload };
     },
 
-    submitSuccess: () => boardImageInitialState,
+    submitSuccess: (_state, action: PayloadAction<{ isPartial: boolean }>) => {
+      return { ...boardImageInitialState, isPartial: action.payload.isPartial };
+    },
   },
   extraReducers: (builder) => {
     builder
       .addCase(boardSlice.actions.changeCellValue, (state) => {
-        return state.error ? { ...state, error: undefined } : state;
+        return state.error || state.isPartial ? { ...state, error: undefined, isPartial: false } : state;
       })
       // They cancel the image that is being read, see `onBoardImageSubmit` in `sagas.ts`
       .addCase(reset, () => boardImageInitialState)

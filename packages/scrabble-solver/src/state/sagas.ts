@@ -87,14 +87,14 @@ function* onBoardImageSubmit({ payload: image }: PayloadAction<Blob>): AnyGenera
   const controller = new AbortController();
 
   try {
-    const { board } = yield race({
-      board: call(readBoard, image, config, controller.signal),
+    const { result } = yield race({
       cancel: take([reset.type, settingsSlice.actions.changeGame.type, settingsSlice.actions.changeLocale.type]),
+      result: call(readBoard, image, config, controller.signal),
     });
 
-    if (board) {
-      yield put(boardImageSlice.actions.submitSuccess());
-      yield put(boardSlice.actions.init(board));
+    if (result) {
+      yield put(boardImageSlice.actions.submitSuccess({ isPartial: result.isPartial }));
+      yield put(boardSlice.actions.init(result.board));
       yield put(cellFiltersSlice.actions.reset());
       yield put(resultsSlice.actions.changeResultCandidate(null));
       yield put(hoveredWordSlice.actions.clear());

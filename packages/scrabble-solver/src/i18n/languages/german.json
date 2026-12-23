@@ -3,6 +3,7 @@
   "board-image.error.not-found": "Auf dem Bild wurde kein Brett mit Steinen gefunden.",
   "board-image.error.too-big": "Das Brett auf dem Bild ist zu groß für das ausgewählte Spiel.",
   "board-image.error.unreadable": "Das Bild konnte nicht geöffnet werden.",
+  "board-image.partial": "Es wurde nur ein Teil des Bretts gefunden. Überprüfe die Position der Steine.",
   "board-image": "Brett aus einem Bild ausfüllen",
   "cell.enter-word": "Wort eingeben",
   "cell.filter-cell.exclude": "Ziel ausschließen",

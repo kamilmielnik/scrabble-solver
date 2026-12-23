@@ -3,6 +3,7 @@
   "board-image.error.not-found": "No se puede encontrar un tablero con fichas en la imagen.",
   "board-image.error.too-big": "El tablero de la imagen es demasiado grande para el juego seleccionado.",
   "board-image.error.unreadable": "No se puede abrir la imagen.",
+  "board-image.partial": "Solo se ha encontrado una parte del tablero. Comprueba la posición de las fichas.",
   "board-image": "Rellenar el tablero a partir de una imagen",
   "cell.enter-word": "Ingresar palabra",
   "cell.filter-cell.exclude": "Excluir destino",

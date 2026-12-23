@@ -2,7 +2,13 @@ import { type FunctionComponent } from 'react';
 import { useDispatch } from 'react-redux';
 
 import CrossSquareFill from '@/icons/CrossSquareFill.svg';
-import { boardImageSlice, selectBoardImageError, useTranslate, useTypedSelector } from '@/state';
+import {
+  boardImageSlice,
+  selectBoardImageError,
+  selectBoardImageIsPartial,
+  useTranslate,
+  useTypedSelector,
+} from '@/state';
 
 import { Alert } from '../Alert';
 import { IconButton } from '../IconButton';
@@ -13,20 +19,21 @@ export const BoardImageAlert: FunctionComponent = () => {
   const dispatch = useDispatch();
   const translate = useTranslate();
   const error = useTypedSelector(selectBoardImageError);
+  const isPartial = useTypedSelector(selectBoardImageIsPartial);
 
   return (
     <div className={styles.boardImageAlert} role="alert">
-      {error && (
-        <Alert className={styles.alert} variant="error">
+      {(error || isPartial) && (
+        <Alert className={styles.alert} variant={error ? 'error' : 'warning'}>
           <div className={styles.content}>
-            {translate(`board-image.error.${error}`)}
+            {translate(error ? `board-image.error.${error}` : 'board-image.partial')}
 
             <IconButton
               aria-label={translate('common.close')}
               className={styles.closeButton}
               Icon={CrossSquareFill}
               tooltip={translate('common.close')}
-              onClick={() => dispatch(boardImageSlice.actions.dismissError())}
+              onClick={() => dispatch(boardImageSlice.actions.dismissAlert())}
             />
           </div>
         </Alert>

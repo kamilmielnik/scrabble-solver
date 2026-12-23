@@ -3,6 +3,7 @@
   "board-image.error.not-found": "No s'ha pogut trobar cap tauler amb fitxes a la imatge.",
   "board-image.error.too-big": "El tauler de la imatge és massa gran per a la partida seleccionada.",
   "board-image.error.unreadable": "No s'ha pogut obrir la imatge.",
+  "board-image.partial": "Només s'ha trobat una part del tauler. Comproveu la posició de les fitxes.",
   "board-image": "Omple el tauler a partir d'una imatge",
   "cell.enter-word": "Introdueix una paraula",
   "cell.filter-cell.exclude": "Exclou la destinació",

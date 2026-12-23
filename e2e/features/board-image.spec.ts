@@ -83,6 +83,25 @@ test.describe('Filling the board from an image', () => {
     await expect(alert).toHaveCount(0);
   });
 
+  test.describe('on the narrowest desktop', () => {
+    test.use({ viewport: { height: 900, width: 1200 } });
+
+    test('warns that the board is bigger than the one in the image, without covering the header', async ({ page }) => {
+      const navigation = page.getByRole('navigation');
+      await Lib.persistSettings(page, { game: 'super-scrabble', inputMode: 'keyboard', locale: 'en-US' });
+      await Lib.visitIndexUntilIdle(page);
+      await page.getByTestId('board-image-input').setInputFiles(IMAGE);
+      const alert = page.getByRole('alert').filter({ hasText: 'Only a part of the board' }).locator('> *');
+      await expect(alert).toBeVisible({ timeout: 60_000 });
+      const { width, x } = (await alert.boundingBox())!;
+      const logo = (await navigation.getByRole('link').first().boundingBox())!;
+      const firstButton = (await navigation.getByRole('button').first().boundingBox())!;
+
+      expect(x).toBeGreaterThan(logo.x + logo.width);
+      expect(x + width).toBeLessThan(firstButton.x);
+    });
+  });
+
   test.describe('on a small phone', () => {
     test.use({ viewport: { height: 640, width: 320 } });
 

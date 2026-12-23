@@ -3,6 +3,7 @@
   "board-image.error.not-found": "Impossible de trouver un plateau avec des lettres dans l'image.",
   "board-image.error.too-big": "Le plateau de l'image est trop grand pour le jeu sélectionné.",
   "board-image.error.unreadable": "Impossible d'ouvrir l'image.",
+  "board-image.partial": "Seule une partie du plateau a été trouvée. Vérifiez la position des lettres.",
   "board-image": "Remplir le plateau à partir d'une image",
   "cell.enter-word": "Entrez un mot",
   "cell.filter-cell.exclude": "Exclure la destination",

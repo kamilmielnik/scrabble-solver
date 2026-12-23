@@ -1,10 +1,14 @@
 @use 'styles/mixins' as *;
 
+// Widths of what the header has on its sides, with the space around it
+$logo-width: 290px;
+$buttons-width: 435px;
+
 .boardImageAlert {
   position: fixed;
   z-index: var(--z-index--tooltip);
   top: var(--spacing--l);
-  inset-inline: var(--spacing--l);
+  inset-inline: $logo-width $buttons-width;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -13,6 +17,7 @@
   @include media('<l') {
     top: auto;
     bottom: var(--spacing--l);
+    inset-inline: var(--spacing--l);
   }
 }
 

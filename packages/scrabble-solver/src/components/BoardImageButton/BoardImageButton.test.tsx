@@ -28,7 +28,7 @@ describe('BoardImageButton', () => {
     expect(store.actions).toEqual([boardImageSlice.actions.submit(image)]);
     expect(getButton().getAttribute('aria-busy')).toBe('true');
     act(() => {
-      store.dispatch(boardImageSlice.actions.submitSuccess());
+      store.dispatch(boardImageSlice.actions.submitSuccess({ isPartial: false }));
     });
     expect(getButton().getAttribute('aria-busy')).toBe('false');
   });
