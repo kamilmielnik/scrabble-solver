@@ -463,10 +463,10 @@ describe('blank and filter keys', () => {
 
 describe('blanks read from an image', () => {
   it.each([
-    ['?', Locale.EN_US, () => type('A1', 'e'), 'e'],
-    ['w', Locale.ES_ES, () => press('A1', 'c', { ctrlKey: true }), 'ch'],
-  ])('stay blanks when a tile replaces the placeholder %s', (placeholder, locale, enter, expected) => {
-    const board = createBoard({ 0: placeholder });
+    ['a letter', Locale.EN_US, () => type('A1', 'e'), 'e'],
+    ['a digraph', Locale.ES_ES, () => press('A1', 'c', { ctrlKey: true }), 'ch'],
+  ])('stay blanks when %s replaces the placeholder', (_name, locale, enter, expected) => {
+    const board = createBoard({ 0: '?' });
     board.rows[0][0].tile.isBlank = true;
     const { store } = setup({ board, settings: { ...settingsInitialState, locale } });
 

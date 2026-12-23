@@ -76,13 +76,13 @@ describe('createBoard', () => {
     expect(next.tile.character).toBe('a');
   });
 
-  it.each(Object.values(Locale))('marks unread blanks of %s with a character that is no tile', (locale) => {
-    const config = getConfig(Game.Scrabble, locale);
-    const { character, isBlank } = readBlank(config);
+  it('marks unread blanks with a character that is a tile in no language', () => {
+    const configs = Object.values(Locale).map((locale) => getConfig(Game.Scrabble, locale));
 
-    expect(isBlank).toBe(true);
-    expect(config.hasCharacter(character)).toBe(false);
-    expect(config.isDigraphPart(character)).toBe(false);
+    for (const { character, isBlank } of configs.map(readBlank)) {
+      expect(isBlank).toBe(true);
+      expect(configs.some((config) => config.hasCharacter(character) || config.isDigraphPart(character))).toBe(false);
+    }
   });
 
   it('keeps the letters of used blanks', () => {
@@ -90,11 +90,6 @@ describe('createBoard', () => {
     cells[7][7].isUsedBlank = true;
 
     expect(createBoard(cells, english).center.tile.toJson()).toEqual({ character: 'a', isBlank: true });
-  });
-
-  it('prefers a letter for unread blanks', () => {
-    expect(readBlank(getConfig(Game.Scrabble, Locale.PL_PL)).character).toBe('x');
-    expect(readBlank(english).character).toBe('?');
   });
 });
 
