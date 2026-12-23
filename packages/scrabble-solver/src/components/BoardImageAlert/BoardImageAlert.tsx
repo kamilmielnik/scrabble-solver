@@ -9,11 +9,19 @@ import {
   useTranslate,
   useTypedSelector,
 } from '@/state';
+import { type BoardImageErrorReason, type TranslationKey } from '@/types';
 
 import { Alert } from '../Alert';
 import { IconButton } from '../IconButton';
 
 import styles from './BoardImageAlert.module.scss';
+
+const ERROR_TRANSLATION_KEYS: Record<BoardImageErrorReason, TranslationKey> = {
+  failed: 'board-image.error.failed',
+  'not-found': 'board-image.error.not-found',
+  'too-big': 'board-image.error.too-big',
+  unreadable: 'board-image.error.unreadable',
+};
 
 export const BoardImageAlert: FunctionComponent = () => {
   const dispatch = useDispatch();
@@ -26,7 +34,7 @@ export const BoardImageAlert: FunctionComponent = () => {
       {(error || isPartial) && (
         <Alert className={styles.alert} variant={error ? 'error' : 'warning'}>
           <div className={styles.content}>
-            {translate(error ? `board-image.error.${error}` : 'board-image.partial')}
+            {translate(error ? ERROR_TRANSLATION_KEYS[error] : 'board-image.partial')}
 
             <IconButton
               aria-label={translate('common.close')}
