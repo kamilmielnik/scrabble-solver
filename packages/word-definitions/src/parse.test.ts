@@ -35,6 +35,9 @@ const tests = [
   { locale: Locale.FR_FR, word: 'hebete' },
   { locale: Locale.FR_FR, word: 'manges' },
   { locale: Locale.FR_FR, word: 'xyzzyq' },
+  { locale: Locale.NL_NL, word: 'huizen' },
+  { locale: Locale.NL_NL, word: 'lopen' },
+  { locale: Locale.NL_NL, word: 'xyzzyq' },
   { locale: Locale.RO_RO, word: 'aciua' },
   { locale: Locale.TR_TR, word: 'lojik' },
 ];
@@ -62,6 +65,11 @@ describe('parse', () => {
       },
       { input: '<div itemprop="articleBody">نوشته</div>', locale: Locale.FA_IR, expected: 'نوشته' },
       { input: createFrenchEntry('Félin.'), locale: Locale.FR_FR, expected: 'Félin.' },
+      {
+        input: '<section><h2 id="Nederlands"></h2><section><h4></h4><ol><li>Gebouw.</li></ol></section></section>',
+        locale: Locale.NL_NL,
+        expected: 'Gebouw.',
+      },
       { input: '<h1>kot</h1><p></p><p></p><p></p><p>zwierzę</p>', locale: Locale.PL_PL, expected: 'zwierzę' },
       {
         input: `

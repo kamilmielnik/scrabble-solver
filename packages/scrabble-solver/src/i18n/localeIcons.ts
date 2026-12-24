@@ -7,6 +7,7 @@ import FlagEs from '@/icons/FlagEs.svg';
 import FlagFa from '@/icons/FlagFa.svg';
 import FlagFr from '@/icons/FlagFr.svg';
 import FlagGb from '@/icons/FlagGb.svg';
+import FlagNl from '@/icons/FlagNl.svg';
 import FlagPl from '@/icons/FlagPl.svg';
 import FlagRo from '@/icons/FlagRo.svg';
 import FlagTr from '@/icons/FlagTr.svg';
@@ -20,6 +21,7 @@ export const LOCALE_ICONS: Record<Locale, FunctionComponent<SVGAttributes<SVGEle
   [Locale.ES_ES]: FlagEs,
   [Locale.FA_IR]: FlagFa,
   [Locale.FR_FR]: FlagFr,
+  [Locale.NL_NL]: FlagNl,
   [Locale.PL_PL]: FlagPl,
   [Locale.RO_RO]: FlagRo,
   [Locale.TR_TR]: FlagTr,

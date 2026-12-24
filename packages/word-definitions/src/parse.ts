@@ -1,6 +1,6 @@
 import { Locale } from '@scrabble-solver/types';
 
-import { catalan, english, french, german, persian, polish, romanian, spanish, turkish } from './languages';
+import { catalan, dutch, english, french, german, persian, polish, romanian, spanish, turkish } from './languages';
 import { normalizeDefinition, unique } from './lib';
 import { type ParsingResult } from './types';
 
@@ -12,6 +12,7 @@ const parsePerLocale: Record<Locale, (html: string) => ParsingResult> = {
   [Locale.ES_ES]: spanish.parse,
   [Locale.FA_IR]: persian.parse,
   [Locale.FR_FR]: french.parse,
+  [Locale.NL_NL]: dutch.parse,
   [Locale.PL_PL]: polish.parse,
   [Locale.RO_RO]: romanian.parse,
   [Locale.TR_TR]: turkish.parse,

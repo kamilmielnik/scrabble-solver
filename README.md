@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    Available at <a href="https://scrabble-solver.org">https://scrabble-solver.org</a> in 9 languages
+    Available at <a href="https://scrabble-solver.org">https://scrabble-solver.org</a> in 10 languages
   </p>
 
   <p>
@@ -23,6 +23,7 @@
 
   <p>
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagCa.svg" alt="Flag of Catalonia" title="Catalan" />
+    <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagNl.svg" alt="Flag of the Netherlands" title="Dutch" />
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagGb.svg" alt="Flag of United Kingdom" title="English (GB)" />
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagUs.svg" alt="Flag of United States" title="English (US)" />
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagFr.svg" alt="Flag of France" title="French" />
@@ -78,6 +79,7 @@ Some of the word lists below are sourced from the companion repository [kamilmie
 | Language    | Word list                                                                                                                                                                                               | Word definitions                                     | [Highest-scoring word](https://codesandbox.io/s/highest-scoring-words-in-scrabble-vbj1ns?file=/src/index.js) |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagCa.svg" alt="" /> Catalan | [💾](https://raw.githubusercontent.com/kamilmielnik/scrabble-dictionaries/refs/heads/master/catalan/disc.txt) [DISC](https://diccionari.totescrable.cat/) | [Viccionari](https://ca.wiktionary.org/) | flexibilitzavem (1377) |
+| <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagNl.svg" alt="" /> Dutch | [💾](https://raw.githubusercontent.com/kamilmielnik/scrabble-dictionaries/refs/heads/master/dutch/opentaal.txt) [OpenTaal](https://github.com/OpenTaal/opentaal-wordlist) | [WikiWoordenboek](https://nl.wiktionary.org/) | jacquardmachine (1593) |
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagGb.svg" alt="" /> English  | [💾](https://raw.githubusercontent.com/kamilmielnik/scrabble-dictionaries/refs/heads/master/english/sowpods.txt) [SOWPODS](https://en.wikipedia.org/wiki/Collins_Scrabble_Words)                        | [Wiktionary](https://en.wiktionary.org/)              | oxyphenbutazone (1458)                                                                                       |
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagUs.svg" alt="" /> English  | [💾](https://raw.githubusercontent.com/kamilmielnik/scrabble-dictionaries/refs/heads/master/english/twl06.txt) [TWL06](https://en.wikipedia.org/wiki/NASPA_Word_List)                                   | [Wiktionary](https://en.wiktionary.org/)              | oxyphenbutazone (1458)                                                                                       |
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagFr.svg" alt="" /> French   | [💾](https://raw.githubusercontent.com/Thecoolsim/French-Scrabble-ODS8/main/French%20ODS%20dictionary.txt) [ODS8](https://github.com/Thecoolsim/French-Scrabble-ODS8)                                   | [Wiktionnaire](https://fr.wiktionary.org/)           | schizothymiques (1566)                                                                                       |

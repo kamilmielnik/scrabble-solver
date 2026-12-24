@@ -1,4 +1,5 @@
 export * from './catalan';
+export * from './dutch';
 export * from './english';
 export * from './german';
 export * from './french';

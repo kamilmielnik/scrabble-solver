@@ -1,6 +1,6 @@
 import { Locale } from '@scrabble-solver/types';
 
-import { catalan, english, french, german, persian, polish, romanian, spanish, turkish } from './languages';
+import { catalan, dutch, english, french, german, persian, polish, romanian, spanish, turkish } from './languages';
 
 const localeMap: Record<Locale, () => Promise<string[]>> = {
   [Locale.CA_ES]: catalan.getWordList,
@@ -10,6 +10,7 @@ const localeMap: Record<Locale, () => Promise<string[]>> = {
   [Locale.ES_ES]: spanish.getWordList,
   [Locale.FA_IR]: persian.getWordList,
   [Locale.FR_FR]: french.getWordList,
+  [Locale.NL_NL]: dutch.getWordList,
   [Locale.PL_PL]: polish.getWordList,
   [Locale.RO_RO]: romanian.getWordList,
   [Locale.TR_TR]: turkish.getWordList,

@@ -249,6 +249,42 @@ describe('crawl - French', () => {
   });
 });
 
+describe('crawl - Dutch', () => {
+  const headers = WIKTIONARY.headers;
+
+  it('reads the page of the word and searches for its Dutch titles', async () => {
+    serveWiktionary([], {});
+
+    await crawl(Locale.NL_NL, 'een');
+
+    expect(request.mock.calls.map(([options]) => options)).toStrictEqual([
+      { headers, hostname: 'nl.wiktionary.org', path: '/w/rest.php/v1/page/een/html', protocol: 'https' },
+      {
+        headers,
+        hostname: 'nl.wiktionary.org',
+        path: '/w/api.php?action=query&list=search&format=json&srnamespace=0&srprop=&srlimit=10&srsearch=intitle%3Aeen%20incategory%3A%22Woorden%20in%20het%20Nederlands%22',
+        protocol: 'https',
+      },
+    ]);
+  });
+
+  it.each([
+    ['ideeen', 'ideeën'],
+    ['cafe', 'café'],
+    ['facade', 'façade'],
+  ])('finds the page of "%s" under "%s"', async (word, title) => {
+    serveWiktionary([title], { [title]: 'accented page', [word]: 'page' });
+
+    expect(await crawl(Locale.NL_NL, word)).toBe('page\naccented page');
+  });
+
+  it('limits the number of accented pages', async () => {
+    serveWiktionary(['hé', 'hè', 'hê'], { he: 'he page', hé: 'hé page', hè: 'hè page', hê: 'hê page' });
+
+    expect(await crawl(Locale.NL_NL, 'he')).toBe('he page\nhé page\nhè page');
+  });
+});
+
 function serveWiktionary(titles: string[], pages: Record<string, Error | string>): void {
   request.mockImplementation((options) => {
     const { path } = options as { path: string };

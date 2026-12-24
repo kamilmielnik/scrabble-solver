@@ -8,8 +8,10 @@ const MIDDLE_DOT = '·';
 
 const NON_DECOMPOSABLE: Record<string, string> = {
   Æ: 'AE',
+  Ĳ: 'IJ',
   Œ: 'OE',
   æ: 'ae',
+  ĳ: 'ij',
   œ: 'oe',
 };
 
@@ -21,6 +23,7 @@ const transliteratePerLocale: Record<Locale, (word: string) => string> = {
   [Locale.ES_ES]: (word) => foldDiacritics(word, ['ñ', 'Ñ']),
   [Locale.FA_IR]: (word) => word,
   [Locale.FR_FR]: (word) => foldDiacritics(word),
+  [Locale.NL_NL]: (word) => foldDiacritics(word),
   [Locale.PL_PL]: (word) => word,
   [Locale.RO_RO]: (word) => foldDiacritics(word),
   [Locale.TR_TR]: (word) => word,

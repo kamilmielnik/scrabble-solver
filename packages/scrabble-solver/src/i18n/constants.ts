@@ -92,6 +92,17 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     separator: `${COMMA_LATIN} `,
     vowels: true,
   },
+  [Locale.NL_NL]: {
+    boardImages: true,
+    comma: COMMA_LATIN,
+    consonants: true,
+    direction: 'ltr',
+    label: 'Nederlands',
+    locale: Locale.NL_NL,
+    name: 'Dutch',
+    separator: `${COMMA_LATIN} `,
+    vowels: true,
+  },
   [Locale.PL_PL]: {
     boardImages: true,
     comma: COMMA_LATIN,

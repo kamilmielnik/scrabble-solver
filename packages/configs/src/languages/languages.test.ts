@@ -28,6 +28,7 @@ const LANGUAGES = Object.entries(CONFIGS) as [LanguageName, Config][];
 
 const BASE_GAMES: Record<LanguageName, GameName> = {
   catalanScrabble: 'scrabble',
+  dutchScrabble: 'scrabble',
   englishGbCrossplay: 'crossplay',
   englishGbLetterLeague: 'letterLeague',
   englishGbLiteraki: 'literaki',
