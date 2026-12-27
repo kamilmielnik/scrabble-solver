@@ -2,7 +2,12 @@ import { load } from 'cheerio';
 
 import type { ParsingResult } from '../types';
 
-import { crawlWiktionary } from './lib';
+import { crawl as crawlEnglishWiktionary } from './english';
+import { crawlDeMauro, crawlWiktionary, parseDeMauro } from './lib';
+
+interface EnglishWiktionaryPayload {
+  it?: { definitions?: { definition: string }[] }[];
+}
 
 // "piu" is "più" and "piú".
 const ACCENTED_PAGES_COUNT = 2;
@@ -11,16 +16,31 @@ const PART_OF_SPEECH = 'section:has(> :is(h3, h4) i)';
 // The template of the word that a page describes.
 const HEADWORD = 'b[data-mw*=\'"Pn"\']';
 const MISSING_DEFINITION = /definizione mancante; se vuoi/i;
+// "plural of osteoma" links to "osteoma".
+const BASE_FORM = '.form-of-definition-link a[title]';
 
-export const crawl = (word: string): Promise<string> => {
-  return crawlWiktionary(word, {
+/**
+ * it.wiktionary.org has no definitions for about a third of the words, so De Mauro is the fallback.
+ */
+export async function crawl(word: string): Promise<string> {
+  const pages = await crawlWiktionary(word, {
     accentedPagesCount: ACCENTED_PAGES_COUNT,
     hostname: 'it.wiktionary.org',
     // There is no category of all Italian words, but every Italian section starts with this template.
     searchFilter: 'hastemplate:"-it-"',
     stripAccents,
   });
-};
+
+  if (parse(pages).definitions.length > 0) {
+    return pages;
+  }
+
+  try {
+    return [pages, await crawlDeMauro(word, findBaseForm)].filter(Boolean).join('\n');
+  } catch {
+    return pages;
+  }
+}
 
 export function parse(html: string): ParsingResult {
   const $ = load(html);
@@ -41,11 +61,22 @@ export function parse(html: string): ParsingResult {
     .map((item) => $(item).clone().children('ol').remove().end().text().trim())
     // "(zoologia) definizione mancante; se vuoi, aggiungila tu"
     .filter((definition) => !MISSING_DEFINITION.test(definition));
+  const deMauroDefinitions = parseDeMauro(html);
 
   return {
-    definitions,
-    exists: $partsOfSpeech.length > 0,
+    definitions: [...definitions, ...deMauroDefinitions],
+    exists: $partsOfSpeech.length > 0 || deMauroDefinitions.length > 0,
   };
+}
+
+/**
+ * en.wiktionary.org has pages for more inflected forms than it.wiktionary.org. Its definitions are in English,
+ * so they only tell which word to look up.
+ */
+async function findBaseForm(word: string): Promise<string | undefined> {
+  const { it: usages = [] }: EnglishWiktionaryPayload = JSON.parse(await crawlEnglishWiktionary(word));
+  const html = usages.flatMap(({ definitions = [] }) => definitions.map(({ definition }) => definition)).join('\n');
+  return load(html)(BASE_FORM).first().attr('title');
 }
 
 function stripAccents(word: string): string {

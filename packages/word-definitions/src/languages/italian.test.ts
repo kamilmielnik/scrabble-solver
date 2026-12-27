@@ -115,6 +115,12 @@ describe('italian parse', () => {
     expect(parse(html)).toEqual({ definitions: [], exists: true });
   });
 
+  it('reads the definitions of De Mauro next to a page without definitions', () => {
+    const html = '{"httpCode":404}\n<section id="descrizione">lesione ossea</section>';
+
+    expect(parse(html)).toEqual({ definitions: ['lesione ossea'], exists: true });
+  });
+
   it('finds nothing on a page without an Italian section', () => {
     const html = createPage(createSection('Latino', createDefinitions('Capanna.')));
 

@@ -289,7 +289,7 @@ describe('crawl - Italian', () => {
   const headers = WIKTIONARY.headers;
 
   it('reads the page of the word and searches for its Italian titles', async () => {
-    serveWiktionary([], {});
+    serveWiktionary([], { te: createItalianPage('Bevanda.') });
 
     await crawl(Locale.IT_IT, 'te');
 
@@ -308,17 +308,122 @@ describe('crawl - Italian', () => {
     ['citta', 'città'],
     ['perche', 'perché'],
   ])('finds the page of "%s" under "%s"', async (word, title) => {
-    serveWiktionary([title], { [title]: 'accented page', [word]: 'page' });
+    const accentedPage = createItalianPage('Definizione.');
+    serveWiktionary([title], { [title]: accentedPage, [word]: 'page' });
 
-    expect(await crawl(Locale.IT_IT, word)).toBe('page\naccented page');
+    expect(await crawl(Locale.IT_IT, word)).toBe(`page\n${accentedPage}`);
   });
 
   it('limits the number of accented pages', async () => {
-    serveWiktionary(['piú', 'più', 'pìu'], { piu: 'piu page', piú: 'piú page', più: 'più page', pìu: 'pìu page' });
+    const page = createItalianPage('Definizione.');
+    serveWiktionary(['piú', 'più', 'pìu'], { piu: page, piú: 'piú page', più: 'più page', pìu: 'pìu page' });
 
-    expect(await crawl(Locale.IT_IT, 'piu')).toBe('piu page\npiú page\npiù page');
+    expect(await crawl(Locale.IT_IT, 'piu')).toBe(`${page}\npiú page\npiù page`);
+  });
+
+  describe('fallback to De Mauro', () => {
+    it('reads the page of a word that has no definitions in Wiktionary', async () => {
+      serveItalian({ deMauro: { osteosi: createDescription('lesione') } });
+
+      expect(await crawl(Locale.IT_IT, 'osteosi')).toBe(createDescription('lesione'));
+      expect(getDeMauroPaths()).toEqual(['/parola/osteosi']);
+    });
+
+    it('keeps the Wiktionary page, which can prove that the word exists', async () => {
+      const page = createItalianPage('definizione mancante; se vuoi, aggiungila tu');
+      serveItalian({ deMauro: { sfirena: createDescription('pesce') }, wiktionary: { sfirena: page } });
+
+      expect(await crawl(Locale.IT_IT, 'sfirena')).toBe(`${page}\n${createDescription('pesce')}`);
+    });
+
+    it('reads the page of the base form of an inflected word', async () => {
+      serveItalian({ baseForms: { osteomi: 'osteoma' }, deMauro: { osteoma: createDescription('tumore') } });
+
+      expect(await crawl(Locale.IT_IT, 'osteomi')).toBe(
+        '<section id="descrizione" data-base-form="osteoma">tumore</section>',
+      );
+    });
+
+    it.each([
+      ['<sup>1</sup>ostiere ', 'ostiere', 'ostiere'],
+      ['<sup>2</sup>botta ', 'botta_2', 'botta'],
+      ['vaiolo ', 'vaiolo', 'vaiolo'],
+    ])('follows the reference "%s"', async (reference, title, baseForm) => {
+      const description = createDescription(
+        `=&gt; <a href="https://dizionario.internazionale.it/cerca/x">${reference}</a>`,
+      );
+      serveItalian({ deMauro: { variante: description, [title]: createDescription('significato') } });
+
+      expect(await crawl(Locale.IT_IT, 'variante')).toBe(
+        `<section id="descrizione" data-base-form="${baseForm}">significato</section>`,
+      );
+    });
+
+    it('returns the Wiktionary page when the other sources fail', async () => {
+      const error = new Error('timeout');
+      serveItalian({ baseForms: error, deMauro: error, wiktionary: { parola: 'page' } });
+
+      expect(await crawl(Locale.IT_IT, 'parola')).toBe('page');
+    });
+
+    it('returns the Wiktionary page when only the page of the base form fails', async () => {
+      serveItalian({
+        baseForms: { osteomi: 'osteoma' },
+        deMauro: { osteoma: new Error('timeout') },
+        wiktionary: { osteomi: 'page' },
+      });
+
+      expect(await crawl(Locale.IT_IT, 'osteomi')).toBe('page');
+    });
   });
 });
+
+interface ItalianSources {
+  baseForms?: Error | Record<string, string>;
+  deMauro?: Error | Record<string, Error | string>;
+  wiktionary?: Record<string, string>;
+}
+
+function serveItalian({ baseForms = {}, deMauro = {}, wiktionary = {} }: ItalianSources): void {
+  serveWiktionary([], wiktionary);
+  const serveItalianWiktionary = request.getMockImplementation();
+
+  request.mockImplementation(async (options) => {
+    const { hostname, path } = options as { hostname: string; path: string };
+    const title = decodeURIComponent(path.split('/').at(-1) ?? '');
+
+    if (hostname === 'dizionario.internazionale.it') {
+      const page = deMauro instanceof Error ? deMauro : (deMauro[title] ?? '');
+      return page instanceof Error ? Promise.reject(page) : page;
+    }
+
+    if (hostname === 'en.wiktionary.org') {
+      return baseForms instanceof Error ? Promise.reject(baseForms) : createEnglishUsages(baseForms[title]);
+    }
+
+    return serveItalianWiktionary?.(options) ?? '';
+  });
+}
+
+function createEnglishUsages(baseForm: string | undefined): string {
+  const definition = `plural of <span class="form-of-definition-link"><i><a title="${baseForm}">${baseForm}</a></i></span>`;
+  return JSON.stringify(baseForm ? { it: [{ definitions: [{ definition }] }] } : { httpCode: 404 });
+}
+
+function createItalianPage(definition: string): string {
+  return `<section><h2 id="Italiano"></h2><section><h3><i>Sostantivo</i></h3><ol><li>${definition}</li></ol></section></section>`;
+}
+
+function createDescription(content: string): string {
+  return `<section id="descrizione">${content}</section>`;
+}
+
+function getDeMauroPaths(): string[] {
+  return request.mock.calls
+    .map(([options]) => options as { hostname: string; path: string })
+    .filter(({ hostname }) => hostname === 'dizionario.internazionale.it')
+    .map(({ path }) => path);
+}
 
 function serveWiktionary(titles: string[], pages: Record<string, Error | string>): void {
   request.mockImplementation((options) => {
