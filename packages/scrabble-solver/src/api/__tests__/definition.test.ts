@@ -51,6 +51,7 @@ describe('/api/dictionary/[locale]/[word]', () => {
     [Locale.FR_FR, 'cœur', 'coeur'],
     [Locale.FR_FR, 'été', 'ete'],
     [Locale.FR_FR, 'hôpital', 'hopital'],
+    [Locale.IT_IT, 'città', 'citta'],
     [Locale.NL_NL, 'ideeën', 'ideeen'],
     [Locale.RO_RO, 'țară', 'tara'],
   ])(

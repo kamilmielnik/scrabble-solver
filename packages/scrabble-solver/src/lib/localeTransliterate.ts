@@ -23,6 +23,7 @@ const transliteratePerLocale: Record<Locale, (word: string) => string> = {
   [Locale.ES_ES]: (word) => foldDiacritics(word, ['ñ', 'Ñ']),
   [Locale.FA_IR]: (word) => word,
   [Locale.FR_FR]: (word) => foldDiacritics(word),
+  [Locale.IT_IT]: (word) => foldDiacritics(word),
   [Locale.NL_NL]: (word) => foldDiacritics(word),
   [Locale.PL_PL]: (word) => word,
   [Locale.RO_RO]: (word) => foldDiacritics(word),

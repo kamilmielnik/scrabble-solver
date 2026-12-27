@@ -11,6 +11,7 @@ export enum Locale {
   ES_ES = 'es-ES',
   FA_IR = 'fa-IR',
   FR_FR = 'fr-FR',
+  IT_IT = 'it-IT',
   NL_NL = 'nl-NL',
   PL_PL = 'pl-PL',
   RO_RO = 'ro-RO',

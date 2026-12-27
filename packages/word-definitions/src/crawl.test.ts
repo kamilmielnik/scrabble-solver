@@ -285,6 +285,41 @@ describe('crawl - Dutch', () => {
   });
 });
 
+describe('crawl - Italian', () => {
+  const headers = WIKTIONARY.headers;
+
+  it('reads the page of the word and searches for its Italian titles', async () => {
+    serveWiktionary([], {});
+
+    await crawl(Locale.IT_IT, 'te');
+
+    expect(request.mock.calls.map(([options]) => options)).toStrictEqual([
+      { headers, hostname: 'it.wiktionary.org', path: '/w/rest.php/v1/page/te/html', protocol: 'https' },
+      {
+        headers,
+        hostname: 'it.wiktionary.org',
+        path: '/w/api.php?action=query&list=search&format=json&srnamespace=0&srprop=&srlimit=10&srsearch=intitle%3Ate%20hastemplate%3A%22-it-%22',
+        protocol: 'https',
+      },
+    ]);
+  });
+
+  it.each([
+    ['citta', 'città'],
+    ['perche', 'perché'],
+  ])('finds the page of "%s" under "%s"', async (word, title) => {
+    serveWiktionary([title], { [title]: 'accented page', [word]: 'page' });
+
+    expect(await crawl(Locale.IT_IT, word)).toBe('page\naccented page');
+  });
+
+  it('limits the number of accented pages', async () => {
+    serveWiktionary(['piú', 'più', 'pìu'], { piu: 'piu page', piú: 'piú page', più: 'più page', pìu: 'pìu page' });
+
+    expect(await crawl(Locale.IT_IT, 'piu')).toBe('piu page\npiú page\npiù page');
+  });
+});
+
 function serveWiktionary(titles: string[], pages: Record<string, Error | string>): void {
   request.mockImplementation((options) => {
     const { path } = options as { path: string };

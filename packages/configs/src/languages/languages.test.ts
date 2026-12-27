@@ -45,6 +45,7 @@ const BASE_GAMES: Record<LanguageName, GameName> = {
   englishUsWordfeud: 'wordfeud',
   frenchScrabble: 'scrabble',
   germanScrabble: 'scrabble',
+  italianScrabble: 'scrabble',
   persianScrabble: 'scrabble',
   polishLiteraki: 'literaki',
   polishScrabble: 'scrabble',

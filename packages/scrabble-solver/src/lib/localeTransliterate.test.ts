@@ -23,6 +23,8 @@ describe('localeTransliterate', () => {
     { locale: Locale.FR_FR, word: 'garçon', expected: 'garcon' },
     { locale: Locale.FR_FR, word: 'œuf', expected: 'oeuf' },
     { locale: Locale.FR_FR, word: 'ex æquo', expected: 'ex aequo' },
+    { locale: Locale.IT_IT, word: 'città', expected: 'citta' },
+    { locale: Locale.IT_IT, word: 'perché', expected: 'perche' },
     { locale: Locale.NL_NL, word: 'ideeën', expected: 'ideeen' },
     { locale: Locale.NL_NL, word: 'één', expected: 'een' },
     { locale: Locale.NL_NL, word: 'façade', expected: 'facade' },

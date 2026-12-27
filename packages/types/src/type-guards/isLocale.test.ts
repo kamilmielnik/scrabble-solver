@@ -15,7 +15,7 @@ describe('isLocale', () => {
     ['a number', 0],
     ['NaN', Number.NaN],
     ['empty text', ''],
-    ['an unsupported locale', 'it-IT'],
+    ['an unsupported locale', 'xx-XX'],
     ['a language without a region', 'en'],
     ['a tag in another case', 'en-us'],
     ['a tag with an underscore', 'en_US'],
