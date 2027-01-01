@@ -21,6 +21,7 @@ const posted: SolverWorkerResponse[] = [];
 const transferred: Transferable[][] = [];
 const getGaddag = mock((_locale: Locale): Promise<Gaddag | undefined> => Promise.resolve(gaddag));
 const revalidateDictionary = mock((_locale: Locale): Promise<void> => Promise.resolve());
+const warmUpSolver = mock((_gaddag: Gaddag, _locale: Locale, _shouldContinue: () => boolean) => Promise.resolve());
 const selfDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'self');
 
 Object.defineProperty(globalThis, 'self', {
@@ -40,6 +41,7 @@ afterAll(() => {
 
 await mock.module('./getGaddag', () => ({ getGaddag }));
 await mock.module('./dictionaries', () => ({ revalidateDictionary }));
+await mock.module('./warmUpSolver', () => ({ warmUpSolver }));
 await mock.module('@scrabble-solver/dictionaries', () => ({ dictionaries: { get: () => Promise.resolve(gaddag) } }));
 await mock.module('@scrabble-solver/logger', () => ({ logError: noop, logEvent: noop }));
 
@@ -60,6 +62,7 @@ beforeEach(() => {
   transferred.length = 0;
   getGaddag.mockClear();
   revalidateDictionary.mockClear();
+  warmUpSolver.mockClear();
   getGaddag.mockImplementation(() => Promise.resolve(gaddag));
   revalidateDictionary.mockImplementation(() => Promise.resolve());
 });
@@ -250,6 +253,32 @@ describe('prefetch', () => {
     await flushMicrotasks();
 
     expect(getGaddag).toHaveBeenCalledWith(Locale.PL_PL);
+  });
+
+  it('warms up the solver with the dictionary until a solve comes', async () => {
+    dispatch({ id: ++nextId, locale: Locale.PL_PL, type: 'prefetch' });
+    await flushMicrotasks();
+
+    expect(warmUpSolver).toHaveBeenCalledTimes(1);
+    const [dictionary, locale, shouldContinue] = warmUpSolver.mock.calls[0];
+    expect(dictionary).toBe(gaddag);
+    expect(locale).toBe(Locale.PL_PL);
+    expect(shouldContinue()).toBe(true);
+
+    const id = ++nextId;
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+
+    expect(shouldContinue()).toBe(false);
+    await waitForResponse(id);
+  });
+
+  it('does not warm up the solver without a dictionary', async () => {
+    getGaddag.mockImplementation(() => Promise.resolve(undefined));
+
+    dispatch({ id: ++nextId, locale: Locale.PL_PL, type: 'prefetch' });
+    await flushMicrotasks();
+
+    expect(warmUpSolver).not.toHaveBeenCalled();
   });
 
   it('does not surface a failure to deserialize', async () => {

@@ -11,6 +11,8 @@ import { type SolveRequestPayload, type VerifiedWord, type VerifyRequestPayload 
 import { revalidateDictionary } from './dictionaries';
 import { getGaddag } from './getGaddag';
 import { type SolverWorkerRequest, type SolverWorkerResponse } from './messages';
+import { warmUpSolver } from './warmUpSolver';
+import { yieldToQueuedMessages } from './yieldToQueuedMessages';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -90,18 +92,25 @@ async function handleVerify(
 }
 
 /**
- * Deserializes the dictionary ahead of the first solve, so it does not pay the
- * cold-start cost. Warms even when revalidation fails (e.g. offline) - a
- * previously cached dictionary can still be deserialized.
+ * Deserializes the dictionary and warms up the solver ahead of the first solve,
+ * so it does not pay the cold-start cost. Warms even when revalidation fails
+ * (e.g. offline) - a previously cached dictionary can still be deserialized.
  */
 async function prefetchDictionary(locale: Locale): Promise<void> {
+  const previousSolveId = latestSolveId;
+
   try {
     await revalidateDictionary(locale);
   } catch {
     // Solving falls back to the server until a later revalidation succeeds.
   }
 
-  await getGaddag(locale);
+  const gaddag = await getGaddag(locale);
+
+  if (gaddag) {
+    // A solve that came in the meantime warms up the solver by itself, and must not wait.
+    await warmUpSolver(gaddag, locale, () => latestSolveId === previousSolveId);
+  }
 }
 
 /**
@@ -130,16 +139,4 @@ function getTransferables(response: SolverWorkerResponse): Transferable[] {
 
   const { points, positions, tiles } = response.data;
   return [points.buffer, positions.buffer, tiles.buffer];
-}
-
-/**
- * Messages queued behind this handler dispatch only between macrotasks - a
- * MessageChannel round-trip lets them register before an expensive solve.
- */
-function yieldToQueuedMessages(): Promise<void> {
-  return new Promise((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => resolve();
-    port2.postMessage(null);
-  });
 }
