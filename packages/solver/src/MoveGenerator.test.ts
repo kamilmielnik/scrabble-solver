@@ -14,6 +14,7 @@ import {
   Locale,
   Result,
   Tile,
+  unpackResults,
 } from '@scrabble-solver/types';
 
 import { MoveGenerator } from './MoveGenerator';
@@ -304,7 +305,7 @@ describe('MoveGenerator - rack edge cases', () => {
   });
 
   it('ignores rack tiles with characters outside the config alphabet', () => {
-    expect(generate(gaddag, config, board, ['b', 'x'])).toEqual(generate(gaddag, config, board, ['b']));
+    expect(generateJson(gaddag, config, board, ['b', 'x'])).toEqual(generateJson(gaddag, config, board, ['b']));
   });
 
   it('returns nothing when rack characters do not occur in the dictionary', () => {
@@ -485,8 +486,8 @@ describe('MoveGenerator - anchoring and connectivity', () => {
     const config = createConfig(BASIC_TILES);
     const board = Board.create(5, 5);
     board.updateCell(2, 2, () => new Cell({ isEmpty: true, tile: new Tile({ character: 'a' }), x: 2, y: 2 }));
-    expect(generate(gaddag, config, board, ['a', 'b'])).toEqual(
-      generate(gaddag, config, Board.create(5, 5), ['a', 'b']),
+    expect(generateJson(gaddag, config, board, ['a', 'b'])).toEqual(
+      generateJson(gaddag, config, Board.create(5, 5), ['a', 'b']),
     );
   });
 });
@@ -2641,8 +2642,8 @@ describe('MoveGenerator - unusual input', () => {
     const gaddag = Gaddag.fromArray(['ab']);
     const board = Board.create(5, 5);
     board.updateCell(0, 0, () => new Cell({ isEmpty: false, x: 0, y: 0 }));
-    expect(generate(gaddag, config, board, ['a', 'b'])).toEqual(
-      generate(gaddag, config, Board.create(5, 5), ['a', 'b']),
+    expect(generateJson(gaddag, config, board, ['a', 'b'])).toEqual(
+      generateJson(gaddag, config, Board.create(5, 5), ['a', 'b']),
     );
   });
 
@@ -2710,7 +2711,7 @@ function generate(gaddag: Gaddag, config: Config, board: Board, rack: string[]):
 }
 
 function generateJson(gaddag: Gaddag, config: Config, board: Board, rack: string[]): ResultJson[] {
-  return new MoveGenerator(gaddag, config, board, createRack(rack)).run();
+  return unpackResults(new MoveGenerator(gaddag, config, board, createRack(rack)).run());
 }
 
 function expectMatchesReference(gaddag: Gaddag, config: Config, board: Board, rack: string[]): Result[] {

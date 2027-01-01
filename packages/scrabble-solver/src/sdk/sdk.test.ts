@@ -5,7 +5,7 @@
 import { Board, Game, Locale, WordDefinition } from '@scrabble-solver/types';
 import { type Mock, afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 
-import { createResult, createVerifiedWord } from '../test/fixtures';
+import { createPackedResults, createResult, createVerifiedWord } from '../test/fixtures';
 
 import type * as fetchModule from './fetch';
 import type * as fetchJsonModule from './fetchJson';
@@ -117,7 +117,7 @@ describe('solve', () => {
   const json = [createResult().toJson()];
 
   it('decodes worker results without touching the network', async () => {
-    solveLocally.mockImplementation(() => Promise.resolve(json));
+    solveLocally.mockImplementation(() => Promise.resolve(createPackedResults('cat')));
 
     const results = await solve(payload);
 
@@ -139,14 +139,14 @@ describe('solve', () => {
   });
 
   it('keeps an empty worker answer instead of asking the server', async () => {
-    solveLocally.mockImplementation(() => Promise.resolve([]));
+    solveLocally.mockImplementation(() => Promise.resolve(createPackedResults()));
 
     expect(await solve(payload)).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('sends only known fields', async () => {
-    solveLocally.mockImplementation(() => Promise.resolve([]));
+    solveLocally.mockImplementation(() => Promise.resolve(createPackedResults()));
 
     await solve({ ...payload, extra: true } as never);
 

@@ -1,4 +1,5 @@
-import { Cell, Locale, Result, Tile } from '@scrabble-solver/types';
+/* eslint-disable no-bitwise */
+import { type PackedResults, Cell, Locale, Result, Tile } from '@scrabble-solver/types';
 
 import { type VerifiedWord } from '../types';
 
@@ -44,6 +45,20 @@ export function createResult({
     locale: Locale.EN_US,
     points,
   });
+}
+
+/** Horizontal words of equal length, one for each row, placed from the first column. */
+export function createPackedResults(...words: string[]): PackedResults {
+  const characters = Array.from(new Set(words.join('')));
+
+  return {
+    characters,
+    count: words.length,
+    points: new Float64Array(words.length).fill(1),
+    positions: Uint16Array.from(words, (_, index) => index << 5),
+    tiles: Uint8Array.from(words.join(''), (character) => characters.indexOf(character)),
+    tilesPerResult: words[0]?.length ?? 0,
+  };
 }
 
 export function createVerifiedWord(overrides: Partial<VerifiedWord> = {}): VerifiedWord {

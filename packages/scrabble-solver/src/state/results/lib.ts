@@ -21,6 +21,11 @@ export const groupResults = (
     return undefined;
   }
 
+  // Reading the word or the cells of a result works them out, which takes long for tens of thousands of results.
+  if (query.trim().length === 0 && cellFilters.length === 0) {
+    return { matching: results, other: [] };
+  }
+
   const regExp = createRegExp(query);
 
   const { matching, other } = results.reduce<GroupedResults>(

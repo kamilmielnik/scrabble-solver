@@ -2,7 +2,7 @@
 
 import { getConfig } from '@scrabble-solver/configs';
 import { BLANK } from '@scrabble-solver/constants';
-import { solve } from '@scrabble-solver/solver';
+import { solvePacked } from '@scrabble-solver/solver';
 import { type Locale, Board, Tile } from '@scrabble-solver/types';
 
 import { INVALID_BOARD_MESSAGE, isBoardValid } from '@/api/isBoardValid';
@@ -55,7 +55,7 @@ async function handleSolve(id: number, payload: SolveRequestPayload): Promise<So
   }
 
   const tiles = characters.map((character) => new Tile({ character, isBlank: character === BLANK }));
-  return { data: solve(gaddag, config, Board.fromJson(board), tiles), id, outcome: 'answered' };
+  return { data: solvePacked(gaddag, config, Board.fromJson(board), tiles), id, outcome: 'answered' };
 }
 
 async function handleVerify(
@@ -115,10 +115,21 @@ function revalidateInBackground(locale: Locale): void {
 
 async function respond(id: number, handle: () => Promise<SolverWorkerResponse>): Promise<void> {
   try {
-    self.postMessage(await handle());
+    const response = await handle();
+    self.postMessage(response, getTransferables(response));
   } catch {
     self.postMessage({ id, outcome: 'unavailable' } satisfies SolverWorkerResponse);
   }
+}
+
+/** Results are only read on the main thread, so their arrays move there instead of being cloned. */
+function getTransferables(response: SolverWorkerResponse): Transferable[] {
+  if (response.outcome !== 'answered' || !('positions' in response.data)) {
+    return [];
+  }
+
+  const { points, positions, tiles } = response.data;
+  return [points.buffer, positions.buffer, tiles.buffer];
 }
 
 /**

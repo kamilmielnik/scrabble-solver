@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/await-thenable */
 
-import { type ResultJson } from '@scrabble-solver/types';
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
+
+import { createPackedResults } from '../test/fixtures';
 
 import type * as clientModule from './client';
 import { type SolverWorkerRequest, type SolverWorkerResponse, type VerifyResult } from './messages';
@@ -60,9 +61,9 @@ describe('solver worker client', () => {
 
   it('resolves a solve with the worker results', async () => {
     const solve = solveLocally(solvePayload);
-    respond({ data: createResults('ab'), id: lastRequestId(), outcome: 'answered' });
+    respond({ data: createPackedResults('ab'), id: lastRequestId(), outcome: 'answered' });
 
-    expect(await solve).toEqual(createResults('ab'));
+    expect(await solve).toEqual(createPackedResults('ab'));
   });
 
   it('resolves to undefined when the worker cannot answer, so the caller falls back to the server', async () => {
@@ -79,10 +80,10 @@ describe('solver worker client', () => {
     const latestId = lastRequestId();
 
     respond({ id: staleId, outcome: 'superseded' });
-    respond({ data: createResults('cd'), id: latestId, outcome: 'answered' });
+    respond({ data: createPackedResults('cd'), id: latestId, outcome: 'answered' });
 
-    expect(await stale).toEqual(createResults('cd'));
-    expect(await latest).toEqual(createResults('cd'));
+    expect(await stale).toEqual(createPackedResults('cd'));
+    expect(await latest).toEqual(createPackedResults('cd'));
   });
 
   it('resolves to undefined when the worker never answers', async () => {
@@ -97,7 +98,7 @@ describe('solver worker client', () => {
     const solve = solveLocally(solvePayload);
     const id = lastRequestId();
     timeouts[0]();
-    respond({ data: createResults('ef'), id, outcome: 'answered' });
+    respond({ data: createPackedResults('ef'), id, outcome: 'answered' });
 
     expect(await solve).toBeUndefined();
   });
@@ -142,9 +143,9 @@ describe('solver worker client', () => {
     listeners = [];
     errorListeners = [];
     const restarted = solveLocally(solvePayload);
-    respond({ data: createResults('gh'), id: lastRequestId(), outcome: 'answered' });
+    respond({ data: createPackedResults('gh'), id: lastRequestId(), outcome: 'answered' });
 
-    expect(await restarted).toEqual(createResults('gh'));
+    expect(await restarted).toEqual(createPackedResults('gh'));
   });
 });
 
@@ -156,10 +157,6 @@ function respond(response: SolverWorkerResponse): void {
 
 function lastRequestId(): number {
   return posted[posted.length - 1].id;
-}
-
-function createResults(word: string): ResultJson[] {
-  return [{ blankIndices: [], id: 0, isHorizontal: true, points: 1, tiles: word.split(''), x: 0, y: 0 }];
 }
 
 function createVerifyResult(): VerifyResult {

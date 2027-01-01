@@ -1,9 +1,11 @@
-/* eslint-disable max-lines */
-import { describe, expect, it } from 'bun:test';
+/* eslint-disable max-lines, no-bitwise */
+import { describe, expect, it, mock } from 'bun:test';
 
 import { Board } from './Board';
 import { Cell } from './Cell';
+import { unpackResults } from './lib';
 import { Locale } from './Locale';
+import { type PackedResults, BLANK_FLAG, NO_TILE, VERTICAL_FLAG } from './PackedResults';
 import { Result } from './Result';
 import { type ResultJson } from './ResultJson';
 import { Tile } from './Tile';
@@ -102,6 +104,49 @@ describe('Result', () => {
 
       expect(board.rows[2][1].tile.character).toBe('a');
     });
+  });
+
+  describe('fromPacked', () => {
+    const board = Board.fromStringArray(['     ', '     ', ' a c ', '     ', '     ']);
+    const packed: PackedResults = {
+      characters: ['a', 'b', 'ch'],
+      count: 3,
+      points: Float64Array.of(3, 7.5, 1),
+      positions: Uint16Array.of(1 | (2 << 5), 4 | (3 << 5) | VERTICAL_FLAG, 0),
+      tiles: Uint8Array.of(1, NO_TILE, 0 | BLANK_FLAG, 2, 2, 1 | BLANK_FLAG),
+      tilesPerResult: 2,
+    };
+    const json = [
+      createJson({ id: 0, points: 3, tiles: ['b'], x: 1, y: 2 }),
+      createJson({ blankIndices: [0], id: 1, isHorizontal: false, points: 7.5, tiles: ['a', 'ch'], x: 4, y: 3 }),
+      createJson({ blankIndices: [1], id: 2, points: 1, tiles: ['ch', 'b'], x: 0, y: 0 }),
+    ];
+
+    it('reads the same results as from json', () => {
+      const results = Result.fromPacked(packed, board, LOCALE);
+
+      expect(results.map((result) => result.toJson())).toStrictEqual(json);
+      expect(results.map(({ word }) => word)).toEqual(json.map((item) => Result.fromJson(item, board, LOCALE).word));
+    });
+
+    it('unpacks the results to the same json', () => {
+      expect(unpackResults(packed)).toStrictEqual(json);
+    });
+
+    it('reads no results from empty arrays', () => {
+      expect(Result.fromPacked({ ...packed, count: 0 }, board, LOCALE)).toEqual([]);
+    });
+  });
+
+  it('works out the placement once, on first use', () => {
+    const cells = [new Cell({ tile: new Tile({ character: 'a' }), x: 0, y: 0 })];
+    const readPlacement = mock(() => ({ cells, collisions: [] }));
+    const result = new Result({ id: 1, locale: LOCALE, points: 4, readPlacement });
+
+    expect([result.id, result.points]).toEqual([1, 4]);
+    expect(readPlacement).not.toHaveBeenCalled();
+    expect([result.word, result.tilesCount, result.wordsCount]).toEqual(['a', 1, 1]);
+    expect(readPlacement).toHaveBeenCalledTimes(1);
   });
 
   describe('counts', () => {

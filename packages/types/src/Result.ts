@@ -1,81 +1,115 @@
 import { type Board } from './Board';
 import { type Cell } from './Cell';
-import { getCells, getCollisions, isConsonant, isVowel } from './lib';
+import { getCells, getCollisions, isConsonant, isVowel, unpackResult } from './lib';
 import { type Locale } from './Locale';
+import { type PackedResults } from './PackedResults';
 import { type ResultJson } from './ResultJson';
 import { type Tile } from './Tile';
 
 type Collision = Cell[];
 
+interface Placement {
+  cells: Cell[];
+  collisions: Collision[];
+}
+
+interface Details extends Placement {
+  blanksCount: number;
+  consonantsCount: number;
+  tiles: Tile[];
+  vowelsCount: number;
+  word: string;
+  words: string[];
+}
+
+interface Parameters {
+  id: number;
+  locale: Locale;
+  points: number;
+}
+
+/**
+ * There can be tens of thousands of results, and most of them are never looked at,
+ * so everything but the id and the points is worked out on first use.
+ */
 export class Result {
   public static fromJson = (json: ResultJson, board: Board, locale: Locale): Result => {
-    const cells = getCells(board, json);
+    return new Result({ id: json.id, locale, points: json.points, readPlacement: () => getPlacement(board, json) });
+  };
 
-    return new Result({
-      cells,
-      collisions: getCollisions(board, cells, json.isHorizontal),
-      id: json.id,
-      locale,
-      points: json.points,
+  public static fromPacked = (results: PackedResults, board: Board, locale: Locale): Result[] => {
+    return Array.from({ length: results.count }, (_, id) => {
+      const readPlacement = () => getPlacement(board, unpackResult(results, id));
+      return new Result({ id, locale, points: results.points[id], readPlacement });
     });
   };
 
-  public readonly blanksCount: number;
-
-  public readonly cells: Cell[];
-
-  public readonly collisions: Collision[];
-
-  public readonly consonantsCount: number;
-
   public readonly id: number;
-
-  public readonly length: number;
 
   public readonly points: number;
 
-  public readonly pointsRatio: number;
+  /** Remembers the details in its closure: the store holds results, and nothing in its state may change. */
+  private readonly getDetails: () => Details;
 
-  public readonly tiles: Tile[];
+  constructor(parameters: Parameters & (Placement | { readPlacement: () => Placement })) {
+    let details: Details | undefined;
+    this.id = parameters.id;
+    this.points = parameters.points;
+    this.getDetails = () => {
+      details ??= getDetails(
+        'readPlacement' in parameters ? parameters.readPlacement() : parameters,
+        parameters.locale,
+      );
+      return details;
+    };
+  }
 
-  public readonly tilesCount: number;
+  public get blanksCount(): number {
+    return this.getDetails().blanksCount;
+  }
 
-  public readonly vowelsCount: number;
+  public get cells(): Cell[] {
+    return this.getDetails().cells;
+  }
 
-  public readonly word: string;
+  public get collisions(): Collision[] {
+    return this.getDetails().collisions;
+  }
 
-  public readonly words: string[];
+  public get consonantsCount(): number {
+    return this.getDetails().consonantsCount;
+  }
 
-  public readonly wordsCount: number;
+  public get length(): number {
+    return this.cells.length;
+  }
 
-  constructor({
-    cells,
-    id,
-    collisions,
-    locale,
-    points,
-  }: {
-    cells: Cell[];
-    id: number;
-    collisions: Collision[];
-    locale: Locale;
-    points: number;
-  }) {
-    const tiles = getTiles(cells);
-    this.blanksCount = getBlanks(tiles).length;
-    this.cells = cells;
-    this.collisions = collisions;
-    this.consonantsCount = tiles.filter((tile) => !tile.isBlank && isConsonant(tile.character, locale)).length;
-    this.id = id;
-    this.length = cells.length;
-    this.points = points;
-    this.pointsRatio = getPointsRatio(tiles, points);
-    this.tiles = tiles;
-    this.tilesCount = tiles.length;
-    this.vowelsCount = tiles.filter((tile) => !tile.isBlank && isVowel(tile.character, locale)).length;
-    this.word = getWord(cells);
-    this.words = getWords(cells, collisions);
-    this.wordsCount = 1 + this.collisions.length;
+  public get pointsRatio(): number {
+    return this.points / this.tilesCount;
+  }
+
+  public get tiles(): Tile[] {
+    return this.getDetails().tiles;
+  }
+
+  public get tilesCount(): number {
+    return this.tiles.length;
+  }
+
+  public get vowelsCount(): number {
+    return this.getDetails().vowelsCount;
+  }
+
+  public get word(): string {
+    return this.getDetails().word;
+  }
+
+  public get words(): string[] {
+    return this.getDetails().words;
+  }
+
+  public get wordsCount(): number {
+    return 1 + this.collisions.length;
   }
 
   public toJson(): ResultJson {
@@ -101,9 +135,27 @@ export class Result {
   }
 }
 
-const getBlanks = (tiles: Tile[]): Tile[] => tiles.filter(({ isBlank }) => isBlank);
+const getPlacement = (board: Board, json: ResultJson): Placement => {
+  const cells = getCells(board, json);
+  return { cells, collisions: getCollisions(board, cells, json.isHorizontal) };
+};
 
-const getPointsRatio = (tiles: Tile[], points: number): number => points / tiles.length;
+const getDetails = ({ cells, collisions }: Placement, locale: Locale): Details => {
+  const tiles = getTiles(cells);
+
+  return {
+    blanksCount: getBlanks(tiles).length,
+    cells,
+    collisions,
+    consonantsCount: tiles.filter((tile) => !tile.isBlank && isConsonant(tile.character, locale)).length,
+    tiles,
+    vowelsCount: tiles.filter((tile) => !tile.isBlank && isVowel(tile.character, locale)).length,
+    word: getWord(cells),
+    words: getWords(cells, collisions),
+  };
+};
+
+const getBlanks = (tiles: Tile[]): Tile[] => tiles.filter(({ isBlank }) => isBlank);
 
 const getTiles = (cells: Cell[]): Tile[] => cells.filter(({ isEmpty }) => isEmpty).map(({ tile }) => tile);
 

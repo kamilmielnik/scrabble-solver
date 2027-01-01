@@ -4,15 +4,19 @@ import { BONUS_CHARACTER, BONUS_WORD } from '@scrabble-solver/constants';
 import {
   type Board,
   type Config,
-  type ResultJson,
+  type PackedResults,
   type Tile,
+  BLANK_FLAG,
   isMultiplierBingo,
   isScoreBingo,
+  NO_TILE,
 } from '@scrabble-solver/types';
+
+import { encodeSpan, MoveBuffer } from './MoveBuffer';
 
 const MAX_ALPHABET_SIZE = 64;
 
-// The result sort key packs (direction, line, start, end) into one integer.
+// The spans of words pack (direction, line, start, end) into 16 bits.
 const MAX_BOARD_DIMENSION = 32;
 
 const NO_LETTERS = new Int32Array(0);
@@ -31,9 +35,9 @@ interface DigraphWindow {
  * rightwards — validating perpendicular words with precomputed cross-check
  * masks. Both directions run the same code path: the vertical pass remaps
  * (line, position) to transposed coordinates. Each placement is scored and
- * emitted as a compact {@link ResultJson} — placed tiles plus placement — from
- * which {@link Result.fromJson} rebuilds the full cells and collisions against
- * the board.
+ * emitted into a {@link MoveBuffer} — placed tiles plus placement — from which
+ * {@link Result.fromPacked} rebuilds the full cells and collisions against the
+ * board.
  */
 export class MoveGenerator {
   private readonly gaddag: Gaddag;
@@ -66,6 +70,11 @@ export class MoveGenerator {
   private readonly rackCounts: Int32Array;
   private blanksLeft = 0;
   private rackTotal = 0;
+  /** The letters that lead a tile left on the rack, or more of them when tiles of several letters share one. */
+  private rackLettersLo = 0;
+  private rackLettersHi = 0;
+  /** The letter that the rack runs out of together with each tile, or 0 when another tile has the letter too. */
+  private readonly alphaOnlyLetter: Uint8Array;
 
   // Bonuses indexed by global cell index (y * width + x). Types: 0 none, 1 character, 2 word.
   private readonly bonusType: Uint8Array;
@@ -92,6 +101,14 @@ export class MoveGenerator {
   private readonly passAnchor: Uint8Array;
   private readonly maskLo: Int32Array;
   private readonly maskHi: Int32Array;
+  /**
+   * The GADDAG letters that lead a tile which the perpendicular word of each empty cell allows, as bits 1..31 and
+   * 32..63. Together with the letters of the rack, they skip most arcs without looking at any tiles.
+   */
+  private readonly leftLettersLo: Int32Array;
+  private readonly leftLettersHi: Int32Array;
+  private readonly rightLettersLo: Int32Array;
+  private readonly rightLettersHi: Int32Array;
   private readonly crossBase: Int32Array;
   private readonly hasCross: Uint8Array;
 
@@ -116,20 +133,8 @@ export class MoveGenerator {
   // Single-tile placements are the only ones both passes can emit; multi-tile
   // placements determine their line, span, and anchor uniquely.
   private readonly seenSingleTiles = new Set<number>();
-  private readonly results: ResultJson[] = [];
-
-  // Board cells are immutable during a solve, so their JSON is shared between results.
-
-  // Sort keys reproducing the previous solver's result order:
-  // horizontal before vertical, then by line, start, and end position.
-  private readonly sortKeys: number[] = [];
-
-  // Secondary sort keys resolving ties within the same word span: the
-  // previous solver filled cells left to right, trying rack tiles in their
-  // original order (and, for blanks, alphabet characters in config order).
-  private readonly rankKeys: string[] = [];
-  private readonly alphaFirstRackIndex: Int32Array;
-  private blankRackIndex = 0;
+  private readonly moves: MoveBuffer;
+  private readonly tileRanks: Uint8Array;
 
   constructor(gaddag: Gaddag, config: Config, board: Board, tiles: Tile[]) {
     this.gaddag = gaddag;
@@ -207,15 +212,15 @@ export class MoveGenerator {
     this.rightAlphaStart[0] = 0;
 
     this.rackCounts = new Int32Array(this.alphaSize);
-    this.alphaFirstRackIndex = new Int32Array(this.alphaSize).fill(tiles.length);
-    this.blankRackIndex = tiles.length;
+    this.tileRanks = new Uint8Array(NO_TILE + 1);
+    let nextRank = 0;
 
-    for (let tileIndex = 0; tileIndex < tiles.length; ++tileIndex) {
-      const tile = tiles[tileIndex];
-
+    for (const tile of tiles) {
       if (tile.isBlank) {
         if (this.blanksLeft === 0) {
-          this.blankRackIndex = tileIndex;
+          for (let index = 0; index < this.alphaSize; ++index) {
+            this.tileRanks[index | BLANK_FLAG] = nextRank++;
+          }
         }
 
         ++this.blanksLeft;
@@ -227,11 +232,24 @@ export class MoveGenerator {
 
       if (alphaIndex !== -1) {
         if (this.rackCounts[alphaIndex] === 0) {
-          this.alphaFirstRackIndex[alphaIndex] = tileIndex;
+          this.tileRanks[alphaIndex] = nextRank++;
         }
 
         ++this.rackCounts[alphaIndex];
         ++this.rackTotal;
+      }
+    }
+
+    this.alphaOnlyLetter = Uint8Array.from(this.alphaLetters, (letters, alpha) => {
+      const isShared = this.alphaLetters.some((others, other) => other !== alpha && others.includes(letters[0]));
+      return letters.length === 1 && letters[0] > 0 && !isShared ? letters[0] : 0;
+    });
+
+    for (let alpha = 0; alpha < this.alphaSize; ++alpha) {
+      if (this.rackCounts[alpha] > 0 && this.alphaPlayable[alpha] === 1) {
+        const letters = this.alphaLetters[alpha];
+        this.addRackLetter(letters[0]);
+        this.addRackLetter(letters[letters.length - 1]);
       }
     }
 
@@ -312,47 +330,25 @@ export class MoveGenerator {
     this.passAnchor = new Uint8Array(this.cellsCount);
     this.maskLo = new Int32Array(this.cellsCount);
     this.maskHi = new Int32Array(this.cellsCount);
+    this.leftLettersLo = new Int32Array(this.cellsCount);
+    this.leftLettersHi = new Int32Array(this.cellsCount);
+    this.rightLettersLo = new Int32Array(this.cellsCount);
+    this.rightLettersHi = new Int32Array(this.cellsCount);
     this.crossBase = new Int32Array(this.cellsCount);
     this.hasCross = new Uint8Array(this.cellsCount);
     const maxLineLength = Math.max(this.width, this.height);
     this.placedAt = new Int32Array(maxLineLength).fill(-1);
     this.placedBlankAt = new Uint8Array(maxLineLength);
+    this.moves = new MoveBuffer(Math.min(this.rackTotal, maxLineLength));
   }
 
-  public run(): ResultJson[] {
-    if (this.rackTotal === 0) {
-      return this.results;
+  public run(): PackedResults {
+    if (this.rackTotal > 0) {
+      this.runPass(true);
+      this.runPass(false);
     }
 
-    this.runPass(true);
-    this.runPass(false);
-
-    // Reorder results to match the previous solver's enumeration order, so
-    // that ties (equal points) resolve to the same result in the UI.
-    const order = this.results.map((_, index) => index);
-    const { rankKeys, sortKeys } = this;
-    order.sort((a, b) => {
-      const difference = sortKeys[a] - sortKeys[b];
-
-      if (difference !== 0) {
-        return difference;
-      }
-
-      const rankA = rankKeys[a];
-      const rankB = rankKeys[b];
-
-      if (rankA < rankB) {
-        return -1;
-      }
-
-      return rankA > rankB ? 1 : 0;
-    });
-
-    return order.map((resultIndex, index) => {
-      const result = this.results[resultIndex];
-      result.id = index;
-      return result;
-    });
+    return this.moves.pack(this.alphaChars, this.tileRanks);
   }
 
   private runPass(horizontal: boolean): void {
@@ -417,6 +413,7 @@ export class MoveGenerator {
     }
 
     this.computeCrossChecks();
+    this.computeLetters();
   }
 
   /**
@@ -552,6 +549,58 @@ export class MoveGenerator {
     }
   }
 
+  private computeLetters(): void {
+    // Cells without a perpendicular word allow every tile, so they all share the letters of the first such cell.
+    let unconstrained = -1;
+
+    for (let passIndex = 0; passIndex < this.cellsCount; ++passIndex) {
+      if (this.passFilled[passIndex] === 1) {
+        continue;
+      }
+
+      if (this.hasCross[passIndex] === 0) {
+        if (unconstrained !== -1) {
+          this.leftLettersLo[passIndex] = this.leftLettersLo[unconstrained];
+          this.leftLettersHi[passIndex] = this.leftLettersHi[unconstrained];
+          this.rightLettersLo[passIndex] = this.rightLettersLo[unconstrained];
+          this.rightLettersHi[passIndex] = this.rightLettersHi[unconstrained];
+          continue;
+        }
+
+        unconstrained = passIndex;
+      }
+
+      let leftLo = 0;
+      let leftHi = 0;
+      let rightLo = 0;
+      let rightHi = 0;
+
+      for (let alpha = 0; alpha < this.alphaSize; ++alpha) {
+        if (this.alphaPlayable[alpha] === 0 || !this.isAllowed(passIndex, alpha)) {
+          continue;
+        }
+
+        const letters = this.alphaLetters[alpha];
+        const left = letters[letters.length - 1];
+        const right = letters[0];
+        // Shifts only use the lowest 5 bits of the letter.
+        leftLo |= left < 32 ? 1 << left : 0;
+        leftHi |= left < 32 ? 0 : 1 << left;
+        rightLo |= right < 32 ? 1 << right : 0;
+        rightHi |= right < 32 ? 0 : 1 << right;
+      }
+
+      this.leftLettersLo[passIndex] = leftLo;
+      this.leftLettersHi[passIndex] = leftHi;
+      this.rightLettersLo[passIndex] = rightLo;
+      this.rightLettersHi[passIndex] = rightHi;
+    }
+  }
+
+  private isAllowed(passIndex: number, alpha: number): boolean {
+    return alpha < 32 ? (this.maskLo[passIndex] & (1 << alpha)) !== 0 : (this.maskHi[passIndex] & (1 << alpha)) !== 0;
+  }
+
   // A digraph spelled with the candidate tile reaches at most longestDigraphLength - 1 tiles on either side of it.
   private getDigraphWindow(preCharacters: string[], postCharacters: string[]): DigraphWindow {
     const tilesAround = this.config.longestDigraphLength - 1;
@@ -607,11 +656,12 @@ export class MoveGenerator {
     }
 
     // The cell at `position` is empty or off-board, so the left part may stop here.
-    const separatorRef = gaddag.getArc(ref, SEPARATOR);
+    // The separator is letter 0, so its arc can only be the first one of the state.
+    const firstArc = ref >>> 1;
 
-    if (separatorRef !== 0) {
+    if (firstArc !== 0 && (gaddag.arcLabels[firstArc] & LETTER_MASK) === SEPARATOR) {
       this.leftMost = position + 1;
-      this.generateRight(this.anchorPos + 1, separatorRef);
+      this.generateRight(this.anchorPos + 1, gaddag.arcTargets[firstArc]);
     }
 
     if (!inBounds || (position !== this.anchorPos && this.anchorPos - position > this.limit)) {
@@ -661,10 +711,14 @@ export class MoveGenerator {
       return;
     }
 
-    const maskLo = this.maskLo[passIndex];
-    const maskHi = this.maskHi[passIndex];
+    // Restored by every recursive call, so stable across loop iterations.
+    const hasBlank = this.blanksLeft > 0;
+    const allowedLo = leftward ? this.leftLettersLo[passIndex] : this.rightLettersLo[passIndex];
+    const allowedHi = leftward ? this.leftLettersHi[passIndex] : this.rightLettersHi[passIndex];
+    const lettersLo = hasBlank ? allowedLo : allowedLo & this.rackLettersLo;
+    const lettersHi = hasBlank ? allowedHi : allowedHi & this.rackLettersHi;
 
-    if (maskLo === 0 && maskHi === 0) {
+    if ((lettersLo | lettersHi) === 0) {
       return;
     }
 
@@ -674,14 +728,12 @@ export class MoveGenerator {
     const alphaStart = leftward ? this.leftAlphaStart : this.rightAlphaStart;
     const alphaList = leftward ? this.leftAlphaList : this.rightAlphaList;
     const alphaTail = leftward ? this.alphaTailLeft : this.alphaTailRight;
-    // Restored by every recursive call, so stable across loop iterations.
-    const hasBlank = this.blanksLeft > 0;
 
     for (;;) {
       const label = labels[arcIndex];
       const letter = label & LETTER_MASK;
 
-      if (letter !== SEPARATOR) {
+      if ((((letter < 32 ? lettersLo : lettersHi) >>> letter) & 1) === 1) {
         const target = targets[arcIndex];
         const alphasEnd = alphaStart[letter + 1];
 
@@ -693,9 +745,8 @@ export class MoveGenerator {
             continue;
           }
 
-          const allowed = alpha < 32 ? (maskLo & (1 << alpha)) !== 0 : (maskHi & (1 << (alpha - 32))) !== 0;
-
-          if (!allowed) {
+          // The letters above are exact for tiles that do not share theirs.
+          if (this.alphaOnlyLetter[alpha] === 0 && !this.isAllowed(passIndex, alpha)) {
             continue;
           }
 
@@ -707,11 +758,11 @@ export class MoveGenerator {
           }
 
           if (hasTile) {
-            --this.rackCounts[alpha];
+            this.takeFromRack(alpha);
             this.pushPlacement(position, alpha, false);
             this.afterPlacement(position, nextRef, leftward);
             this.popPlacement(position);
-            ++this.rackCounts[alpha];
+            this.returnToRack(alpha);
           }
 
           if (hasBlank) {
@@ -730,6 +781,31 @@ export class MoveGenerator {
 
       ++arcIndex;
     }
+  }
+
+  private takeFromRack(alpha: number): void {
+    const letter = this.alphaOnlyLetter[alpha];
+    --this.rackCounts[alpha];
+
+    if (this.rackCounts[alpha] === 0 && letter !== 0) {
+      // Shifts only use the lowest 5 bits of the letter.
+      this.rackLettersLo &= letter < 32 ? ~(1 << letter) : -1;
+      this.rackLettersHi &= letter < 32 ? -1 : ~(1 << letter);
+    }
+  }
+
+  private returnToRack(alpha: number): void {
+    const letter = this.alphaOnlyLetter[alpha];
+    ++this.rackCounts[alpha];
+
+    if (letter !== 0) {
+      this.addRackLetter(letter);
+    }
+  }
+
+  private addRackLetter(letter: number): void {
+    this.rackLettersLo |= letter < 32 ? 1 << letter : 0;
+    this.rackLettersHi |= letter < 32 ? 0 : 1 << letter;
   }
 
   private pushPlacement(position: number, alpha: number, isBlank: boolean): void {
@@ -793,12 +869,14 @@ export class MoveGenerator {
       this.seenSingleTiles.add(key);
     }
 
-    // Score and emit ResultJson in a single pass.
+    const { moves } = this;
+    moves.reserve(1);
+
+    // Score and emit the move in a single pass.
     let mainScore = 0;
     let wordMultiplier = 1;
     let collisionsScore = 0;
-    const tiles: string[] = [];
-    const blankIndices: number[] = [];
+    let tileIndex = moves.count * moves.tilesPerMove;
 
     for (let position = startPosition; position <= endPosition; ++position) {
       const passIndex = lineBase + position;
@@ -829,11 +907,7 @@ export class MoveGenerator {
       mainScore += tileScore * characterMultiplier;
       wordMultiplier *= cellWordMultiplier;
 
-      if (isBlank) {
-        blankIndices.push(tiles.length);
-      }
-
-      tiles.push(this.alphaChars[alpha]);
+      moves.tiles[tileIndex++] = isBlank ? alpha | BLANK_FLAG : alpha;
 
       if (this.hasCross[passIndex] === 1) {
         collisionsScore += (this.crossBase[passIndex] + tileScore * characterMultiplier) * cellWordMultiplier;
@@ -852,28 +926,9 @@ export class MoveGenerator {
       }
     }
 
-    let rankKey = '';
-
-    for (let position = startPosition; position <= endPosition; ++position) {
-      if (this.passFilled[lineBase + position] === 0) {
-        const alpha = this.placedAt[position];
-        const isBlank = this.placedBlankAt[position] === 1;
-        const rackIndex = isBlank ? this.blankRackIndex : this.alphaFirstRackIndex[alpha];
-        rankKey += String.fromCharCode(rackIndex * 64 + (isBlank ? alpha : 0));
-      }
-    }
-
-    this.sortKeys.push((this.isHorizontal ? 0 : 1 << 20) | (this.line << 15) | (startPosition << 8) | endPosition);
-    this.rankKeys.push(rankKey);
-    this.results.push({
-      blankIndices,
-      id: this.results.length,
-      isHorizontal: this.isHorizontal,
-      points,
-      tiles,
-      x: this.isHorizontal ? startPosition : this.line,
-      y: this.isHorizontal ? this.line : startPosition,
-    });
+    moves.points[moves.count] = points;
+    moves.spans[moves.count] = encodeSpan(this.isHorizontal, this.line, startPosition, endPosition);
+    ++moves.count;
   }
 
   /**

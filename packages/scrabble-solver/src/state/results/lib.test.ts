@@ -1,3 +1,6 @@
+import { Locale, Result } from '@scrabble-solver/types';
+import { mock } from 'bun:test';
+
 import { createResult } from '../../test/fixtures';
 import { type CellFilter, ResultColumnId, SortDirection } from '../../types';
 
@@ -27,6 +30,15 @@ describe('groupResults', () => {
 
   it('treats everything as matching with an empty query', () => {
     expect(groupResults([cat, dog], '', [])).toEqual({ matching: [cat, dog], other: [] });
+  });
+
+  it('does not work out results when there is nothing to match', () => {
+    const readPlacement = mock(() => ({ cells: [], collisions: [] }));
+    const result = new Result({ id: 1, locale: Locale.EN_US, points: 1, readPlacement });
+
+    groupResults([result], ' ', []);
+
+    expect(readPlacement).not.toHaveBeenCalled();
   });
 
   it('matches case-insensitively as a regular expression', () => {

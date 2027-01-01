@@ -1,4 +1,4 @@
-import { type Locale, type ResultJson } from '@scrabble-solver/types';
+import { type Locale, type PackedResults } from '@scrabble-solver/types';
 
 import { type SolveRequestPayload, type VerifyRequestPayload } from '@/types';
 
@@ -18,10 +18,10 @@ interface PendingRequest {
 let worker: Worker | undefined;
 let nextId = 0;
 let latestSolveId = 0;
-let latestSolve: Promise<ResultJson[] | undefined> = Promise.resolve(undefined);
+let latestSolve: Promise<PackedResults | undefined> = Promise.resolve(undefined);
 const pending = new Map<number, PendingRequest>();
 
-export function solveLocally(payload: SolveRequestPayload): Promise<ResultJson[] | undefined> {
+export function solveLocally(payload: SolveRequestPayload): Promise<PackedResults | undefined> {
   const id = ++nextId;
   const solve = readSolveResponse(id, payload);
   latestSolveId = id;
@@ -38,7 +38,7 @@ export function prefetchDictionary(locale: Locale): void {
   getWorker()?.postMessage({ id: ++nextId, locale, type: 'prefetch' } satisfies SolverWorkerRequest);
 }
 
-async function readSolveResponse(id: number, payload: SolveRequestPayload): Promise<ResultJson[] | undefined> {
+async function readSolveResponse(id: number, payload: SolveRequestPayload): Promise<PackedResults | undefined> {
   const response = await request({ id, type: 'solve', payload });
 
   /**
@@ -49,13 +49,13 @@ async function readSolveResponse(id: number, payload: SolveRequestPayload): Prom
     return latestSolve;
   }
 
-  return readAnswer(response) as ResultJson[] | undefined;
+  return readAnswer(response) as PackedResults | undefined;
 }
 
 /**
  * A rejected request fails the way the server would fail it, so the caller does not ask the server.
  */
-function readAnswer(response: SolverWorkerResponse): ResultJson[] | VerifyResult | undefined {
+function readAnswer(response: SolverWorkerResponse): PackedResults | VerifyResult | undefined {
   if (response.outcome === 'rejected') {
     throw new Error(response.message);
   }

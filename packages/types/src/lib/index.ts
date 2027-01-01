@@ -6,3 +6,5 @@ export * from './isConsonant';
 export * from './isSameBoardWord';
 export * from './isVowel';
 export * from './spellsDigraph';
+export * from './unpackResult';
+export * from './unpackResults';

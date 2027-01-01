@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-call */
 
 import { Gaddag } from '@kamilmielnik/gaddag';
-import { type ResultJson, Board, Game, Locale } from '@scrabble-solver/types';
+import { type PackedResults, type ResultJson, Board, Game, Locale, unpackResults } from '@scrabble-solver/types';
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 
 import { noop } from '../lib/noop';
@@ -18,6 +18,7 @@ type Listener = (event: { data: SolverWorkerRequest }) => void;
 const gaddag = Gaddag.fromArray(['at', 'cat', 'zebra']);
 const listeners: Listener[] = [];
 const posted: SolverWorkerResponse[] = [];
+const transferred: Transferable[][] = [];
 const getGaddag = mock((_locale: Locale): Promise<Gaddag | undefined> => Promise.resolve(gaddag));
 const revalidateDictionary = mock((_locale: Locale): Promise<void> => Promise.resolve());
 const selfDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'self');
@@ -26,7 +27,10 @@ Object.defineProperty(globalThis, 'self', {
   configurable: true,
   value: {
     addEventListener: (_type: string, listener: Listener) => listeners.push(listener),
-    postMessage: (message: SolverWorkerResponse) => posted.push(message),
+    postMessage: (message: SolverWorkerResponse, transferables: Transferable[]) => {
+      posted.push(message);
+      transferred.push(transferables);
+    },
   },
 });
 
@@ -53,6 +57,7 @@ let nextId = 0;
 
 beforeEach(() => {
   posted.length = 0;
+  transferred.length = 0;
   getGaddag.mockClear();
   revalidateDictionary.mockClear();
   getGaddag.mockImplementation(() => Promise.resolve(gaddag));
@@ -68,6 +73,25 @@ describe('solve', () => {
 
     expect(response.outcome).toBe('answered');
     expect(readWords(response)).toContain('cat');
+  });
+
+  it('answers exactly like /api/solve', async () => {
+    const id = ++nextId;
+    const response = createApiResponse();
+
+    await solveRoute(createApiRequest({ body: solvePayload }), response);
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+
+    expect(readResults(await waitForResponse(id))).toEqual(response.body as ResultJson[]);
+  });
+
+  it('moves the arrays of the results instead of cloning them', async () => {
+    const id = ++nextId;
+
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+    const { points, positions, tiles } = ((await waitForResponse(id)) as { data: PackedResults }).data;
+
+    expect(transferred).toEqual([[points.buffer, positions.buffer, tiles.buffer]]);
   });
 
   it('marks blanks in the rack as blank tiles', async () => {
@@ -256,7 +280,7 @@ async function waitForResponse(id: number): Promise<SolverWorkerResponse> {
 }
 
 function readResults(response: SolverWorkerResponse): ResultJson[] {
-  return (response as { data: ResultJson[] }).data;
+  return unpackResults((response as { data: PackedResults }).data);
 }
 
 function readWords(response: SolverWorkerResponse): string[] {

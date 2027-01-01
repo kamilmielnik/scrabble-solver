@@ -1,1 +1,1 @@
-export { solve } from './solve';
+export { solve, solvePacked } from './solve';
