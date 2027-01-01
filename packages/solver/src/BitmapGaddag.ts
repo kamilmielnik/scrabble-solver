@@ -83,19 +83,20 @@ export class BitmapGaddag {
     return this.states[state + 2 + arcsBefore];
   }
 
-  /** For the TypeScript solver, which reads arcs. It takes a moment with large dictionaries. */
+  /**
+   * For the TypeScript solver, which reads arcs. It takes a moment with large dictionaries. States stay in the order of
+   * this dictionary, which every lookup supports, but not `Gaddag.validate` or `Gaddag.serializeCompact`.
+   */
   public toGaddag(): Gaddag {
     const { charCodes, rootRef, states } = this;
-    // Every state has at least one arc, so there are fewer arcs than this.
-    const arcLabels = new Uint8Array(states.length);
-    const arcTargets = new Int32Array(states.length);
-    const firstArcs = new Int32Array(states.length);
+    const firstArcs = this.getFirstArcs();
+    const arcsEnd = firstArcs[states.length];
+    const arcLabels = new Uint8Array(arcsEnd);
+    const arcTargets = new Int32Array(arcsEnd);
     let arc = 1;
 
-    // States come after those that their arcs lead to, so these already have their arcs.
     for (let state = 1; state < states.length;) {
       let target = state + 2;
-      firstArcs[state] = arc;
 
       for (let letter = 0; letter < 2 * WORD_BITS; ++letter) {
         if ((states[state + (letter < WORD_BITS ? 0 : 1)] & (1 << letter)) !== 0) {
@@ -109,12 +110,25 @@ export class BitmapGaddag {
       state = target;
     }
 
-    const arcs = {
-      arcLabels: arcLabels.slice(0, arc),
-      arcTargets: arcTargets.slice(0, arc),
-      rootRef: firstArcs[rootRef >>> 1] << 1,
-    };
-    return new Gaddag(arcs, charCodes.slice());
+    return new Gaddag({ arcLabels, arcTargets, rootRef: firstArcs[rootRef >>> 1] << 1 }, charCodes.slice());
+  }
+
+  /** The first arc that each state gets in a `Gaddag`. The last one is where another state would start. */
+  private getFirstArcs(): Int32Array {
+    const { states } = this;
+    const firstArcs = new Int32Array(states.length + 1);
+    let arc = 1;
+    let state = 1;
+
+    while (state < states.length) {
+      const arcsCount = countBits(states[state]) + countBits(states[state + 1]);
+      firstArcs[state] = arc;
+      arc += arcsCount;
+      state += 2 + arcsCount;
+    }
+
+    firstArcs[state] = arc;
+    return firstArcs;
   }
 }
 

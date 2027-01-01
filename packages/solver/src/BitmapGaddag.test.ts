@@ -48,12 +48,26 @@ describe('BitmapGaddag', () => {
     }
   });
 
-  it('turns back into the dictionary it was packed from', () => {
-    for (const words of [[], WORDS, LONG_WORDS]) {
-      const gaddag = Gaddag.fromArray(words);
+  it.each([
+    ['no words', []],
+    ['a small alphabet', WORDS],
+    ['an alphabet over 32 letters', LONG_WORDS],
+  ])('turns back into a dictionary of the same words, with %s', (_name, words) => {
+    const gaddag = Gaddag.fromArray(words);
+    const unpacked = pack(words).toGaddag();
 
-      expect(new BitmapGaddag(packGaddag(gaddag)).toGaddag().serialize()).toEqual(gaddag.serialize());
-    }
+    expect(unpacked.arcsCount).toBe(gaddag.arcsCount);
+    expect(unpacked.charCodes).toEqual(gaddag.charCodes);
+    expect(readSequences(unpacked)).toEqual(readSequences(gaddag));
+  });
+
+  it('puts states closer to the root first', () => {
+    const { charCodes } = Gaddag.fromArray(WORDS);
+    const { rootRef, states } = pack(WORDS);
+
+    expect(rootRef >>> 1).toBe(1);
+    // The root has an arc for every letter, and the state that the first one leads to comes right after them.
+    expect(states[3] >>> 1).toBe(1 + 2 + charCodes.length);
   });
 
   it('has no words when it is empty', () => {
@@ -71,4 +85,19 @@ describe('BitmapGaddag', () => {
 
 function pack(words: string[]): BitmapGaddag {
   return new BitmapGaddag(packGaddag(Gaddag.fromArray(words)));
+}
+
+/** Everything that the arcs spell, letter by letter. */
+function readSequences(gaddag: Gaddag, ref = gaddag.rootRef, sequence = ''): string[] {
+  const sequences = (ref & 1) === 1 ? [sequence] : [];
+
+  for (let letter = 0; letter <= gaddag.charCodes.length; ++letter) {
+    const nextRef = gaddag.getArc(ref, letter);
+
+    if (nextRef !== 0) {
+      sequences.push(...readSequences(gaddag, nextRef, `${sequence},${letter}`));
+    }
+  }
+
+  return sequences;
 }
