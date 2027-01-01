@@ -12,9 +12,10 @@ import {
   NO_TILE,
 } from '@scrabble-solver/types';
 
+import { getDigraphSpellings } from './getDigraphSpellings';
 import { getWasmTraversal } from './loadGaddag';
 import { encodeSpan, MoveBuffer } from './MoveBuffer';
-import { type WasmTraversal } from './WasmTraversal';
+import { type WasmTables, type WasmTraversal, MAX_WASM_TILES } from './WasmTraversal';
 
 const MAX_ALPHABET_SIZE = 64;
 
@@ -23,7 +24,7 @@ const MAX_BOARD_DIMENSION = 32;
 
 const NO_LETTERS = new Int32Array(0);
 
-/** What WebAssembly sees instead of a tile on the board that is in no word: it is above every letter. */
+/** What WebAssembly sees instead of a letter that is in no word: it is above every other. */
 const UNPLAYABLE_LETTER = 64;
 
 interface DigraphWindow {
@@ -45,7 +46,7 @@ interface DigraphWindow {
  * board.
  *
  * With a dictionary from {@link loadGaddag}, `wasm/traversal.ts` does everything from {@link MoveGenerator.generateLeft}
- * on, unless there are tiles of several letters. Change both together.
+ * on. Change both together.
  */
 export class MoveGenerator {
   private readonly gaddag: Gaddag;
@@ -144,6 +145,11 @@ export class MoveGenerator {
   private readonly moves: MoveBuffer;
   private readonly tileRanks: Uint8Array;
   private readonly wasmTraversal: WasmTraversal | undefined;
+  /** Whether every tile is one letter that no other tile has, which makes WebAssembly faster. */
+  private readonly hasOnlySingleLetters: boolean;
+  /** Characters that WebAssembly needs with digraphs: the alphabet, and then others that are on the board. */
+  private readonly wasmCharacters: string[];
+  private readonly digraphSpellings: number[][];
 
   constructor(gaddag: Gaddag, config: Config, board: Board, tiles: Tile[]) {
     this.gaddag = gaddag;
@@ -349,7 +355,18 @@ export class MoveGenerator {
     this.placedAt = new Int32Array(maxLineLength).fill(-1);
     this.placedBlankAt = new Uint8Array(maxLineLength);
     this.moves = new MoveBuffer(Math.min(this.rackTotal, maxLineLength));
-    this.wasmTraversal = this.hasOnlySingleLetters() ? getWasmTraversal(gaddag) : undefined;
+    this.hasOnlySingleLetters = this.areAllLettersSingle();
+    this.wasmCharacters = [];
+    this.digraphSpellings = [];
+    const wasmTraversal = getWasmTraversal(gaddag);
+
+    if (wasmTraversal && !this.hasOnlySingleLetters) {
+      const boardCharacters = this.boardChar.filter((_, cellIndex) => this.boardFilled[cellIndex] === 1);
+      this.wasmCharacters = Array.from(new Set([...alphabet, ...boardCharacters]));
+      this.digraphSpellings = getDigraphSpellings(config.digraphs, this.wasmCharacters);
+    }
+
+    this.wasmTraversal = wasmTraversal && this.fitsInWasm(wasmTraversal.tables) ? wasmTraversal : undefined;
   }
 
   public run(): PackedResults {
@@ -365,7 +382,7 @@ export class MoveGenerator {
     return this.moves.pack(this.alphaChars, this.tileRanks);
   }
 
-  private hasOnlySingleLetters(): boolean {
+  private areAllLettersSingle(): boolean {
     return (
       !this.hasDigraphs &&
       this.alphaPlayable.every((isPlayable, alpha) => isPlayable === 0 || this.alphaOnlyLetter[alpha] !== 0) &&
@@ -373,19 +390,32 @@ export class MoveGenerator {
     );
   }
 
+  /** Real games are far below these limits. */
+  private fitsInWasm({ digraphSpellings, tileLetters }: WasmTables): boolean {
+    return (
+      this.wasmCharacters.length <= MAX_WASM_TILES &&
+      this.wasmCharacters.every(({ length }) => length > 0 && length < tileLetters.left[0].length) &&
+      this.digraphSpellings.flat().length + this.digraphSpellings.length < digraphSpellings.length
+    );
+  }
+
   private startWasmTraversal(wasmTraversal: WasmTraversal): void {
-    const { letterPoints, letterTiles, rackCounts } = wasmTraversal.tables;
+    const { rackCounts, tileCodes, tilePoints } = wasmTraversal.tables;
     const { bingo } = this.config;
     rackCounts.fill(0);
 
     for (let alpha = 0; alpha < this.alphaSize; ++alpha) {
-      const letter = this.alphaOnlyLetter[alpha];
+      const tile = this.hasOnlySingleLetters ? this.alphaOnlyLetter[alpha] : alpha;
 
-      if (letter !== 0) {
-        letterPoints[letter] = this.alphaPoints[alpha];
-        letterTiles[letter] = alpha;
-        rackCounts[letter] = this.rackCounts[alpha];
+      if (this.alphaPlayable[alpha] === 1) {
+        tilePoints[tile] = this.alphaPoints[alpha];
+        tileCodes[tile] = alpha;
+        rackCounts[tile] = this.rackCounts[alpha];
       }
+    }
+
+    if (!this.hasOnlySingleLetters) {
+      this.fillDigraphTables(wasmTraversal.tables);
     }
 
     wasmTraversal.start(
@@ -400,7 +430,35 @@ export class MoveGenerator {
         total: this.rackTotal,
       },
       this.moves,
+      !this.hasOnlySingleLetters,
     );
+  }
+
+  private fillDigraphTables(tables: WasmTables): void {
+    tables.ledTiles.left.set(this.leftAlphaList);
+    tables.ledTiles.right.set(this.rightAlphaList);
+    tables.ledTilesStarts.left.set(this.leftAlphaStart);
+    tables.ledTilesStarts.right.set(this.rightAlphaStart);
+
+    for (let alpha = 0; alpha < this.alphaSize; ++alpha) {
+      const letter = this.alphaOnlyLetter[alpha];
+      // Shifts only use the lowest 5 bits of the letter.
+      tables.onlyLetters[2 * alpha] = letter > 0 && letter < 32 ? 1 << letter : 0;
+      tables.onlyLetters[2 * alpha + 1] = letter < 32 ? 0 : 1 << letter;
+    }
+
+    this.wasmCharacters.forEach((character, tile) => {
+      const letters = Array.from(this.getLetters(character), getWasmLetter);
+      tables.tileLetters.left[tile].fill(0).set([...letters].reverse());
+      tables.tileLetters.right[tile].fill(0).set(letters);
+    });
+
+    tables.digraphSpellings.set([...this.digraphSpellings.flatMap((spelling) => [...spelling, NO_TILE]), NO_TILE]);
+    tables.startsDigraph.fill(0);
+
+    for (const [firstTile] of this.digraphSpellings) {
+      tables.startsDigraph[firstTile] = 1;
+    }
   }
 
   private runPass(horizontal: boolean): void {
@@ -493,7 +551,14 @@ export class MoveGenerator {
       tables.wordMultipliers[passIndex] = bonusType === 2 ? this.bonusMult[globalIndex] : 1;
       tables.cellLetters[2 * passIndex] = this.leftLettersLo[passIndex];
       tables.cellLetters[2 * passIndex + 1] = this.leftLettersHi[passIndex];
-      tables.cellTiles[passIndex] = this.passFilled[passIndex] === 1 ? getWasmTile(this.passLetters[passIndex][0]) : 0;
+      tables.cellTiles[passIndex] = this.passFilled[passIndex] === 1 ? this.getWasmTile(passIndex) : 0;
+
+      if (!this.hasOnlySingleLetters) {
+        tables.rightCellLetters[2 * passIndex] = this.rightLettersLo[passIndex];
+        tables.rightCellLetters[2 * passIndex + 1] = this.rightLettersHi[passIndex];
+        tables.cellMasks[2 * passIndex] = this.maskLo[passIndex];
+        tables.cellMasks[2 * passIndex + 1] = this.maskHi[passIndex];
+      }
     }
 
     wasmTraversal.runPass({
@@ -502,6 +567,12 @@ export class MoveGenerator {
       lineLength: this.lineLength,
       linesCount: this.linesCount,
     });
+  }
+
+  private getWasmTile(passIndex: number): number {
+    return this.hasOnlySingleLetters
+      ? getWasmLetter(this.passLetters[passIndex][0])
+      : this.wasmCharacters.indexOf(this.boardChar[this.passGlobal[passIndex]]) + 1;
   }
 
   /**
@@ -1043,7 +1114,7 @@ export class MoveGenerator {
   }
 }
 
-function getWasmTile(letter: number): number {
+function getWasmLetter(letter: number): number {
   return letter > 0 ? letter : UNPLAYABLE_LETTER;
 }
 

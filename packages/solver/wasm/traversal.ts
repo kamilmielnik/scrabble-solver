@@ -1,12 +1,20 @@
 /**
- * The traversal and the scoring of `src/MoveGenerator.ts` in AssemblyScript, for alphabets in which every tile is a
- * single letter. Function names match, and both must find the same moves. `bun run build:wasm` compiles it.
+ * The traversal and the scoring of `src/MoveGenerator.ts` in AssemblyScript. Function names match, and both must find
+ * the same moves. `bun run build:wasm` compiles it twice, into modules that can share one memory:
+ * - with `HAS_DIGRAPHS` = 0, for alphabets in which every tile is a single letter that no other tile has.
+ *   Tiles are identified by their GADDAG letters, which is what makes it faster.
+ * - with `HAS_DIGRAPHS` = 1, for all the others. Tiles are identified by their indices in the alphabet, and characters
+ *   that are only on the board by the indices after it.
  *
- * Exported constants are addresses of tables that `src/WasmTraversal.ts` fills. Tables of cells have room for
- * 32x32 boards and are indexed by line * lineLength + position. Tables of letters are indexed by GADDAG letters.
+ * `HAS_DIGRAPHS` is a constant, so the compiler leaves out the code of the other module.
+ *
+ * Exported constants are addresses of tables that `src/MoveGenerator.ts` fills. Tables of cells have room for
+ * 32x32 boards and are indexed by line * lineLength + position.
  */
 const CELLS: usize = 1024;
 const LETTERS: usize = 64;
+/** Includes characters that are only on the board. */
+const TILES: usize = 128;
 const MAX_LINE_LENGTH: usize = 32;
 
 const LAST_ARC_FLAG: i32 = 128;
@@ -16,7 +24,7 @@ const BLANK_FLAG: u8 = 128;
 const NO_TILE: u8 = 255;
 
 // 8-byte tables come first, then 4-byte ones, so that all of them are aligned. Address 0 is left out.
-/** u64, letters that the perpendicular word allows, as bits. */
+/** u64, letters that lead a tile which the perpendicular word allows, as bits. With digraphs, only leftwards. */
 export const CELL_LETTERS: usize = 64;
 /** i32 */
 export const CELL_SCORES: usize = CELL_LETTERS + 8 * CELLS;
@@ -33,18 +41,18 @@ export const GLOBAL_CELLS: usize = WORD_MULTIPLIERS + 4 * CELLS;
 /** i32, numbers of tiles on the rack. */
 export const RACK_COUNTS: usize = GLOBAL_CELLS + 4 * CELLS;
 /** i32 */
-export const LETTER_POINTS: usize = RACK_COUNTS + 4 * LETTERS;
+export const TILE_POINTS: usize = RACK_COUNTS + 4 * LETTERS;
 /** u8, tile codes. */
-export const LETTER_TILES: usize = LETTER_POINTS + 4 * LETTERS;
-/** u8, letters of tiles on the board, 0 on empty cells. */
-export const CELL_TILES: usize = LETTER_TILES + LETTERS;
+export const TILE_CODES: usize = TILE_POINTS + 4 * LETTERS;
+/** u8, tiles on the board, 0 on empty cells. With digraphs, tiles plus 1. */
+export const CELL_TILES: usize = TILE_CODES + LETTERS;
 /** u8 */
 export const ANCHORS: usize = CELL_TILES + CELLS;
 /** u8 */
 export const HAS_CROSS: usize = ANCHORS + CELLS;
 
-const PLACED_LETTERS: usize = HAS_CROSS + CELLS;
-const PLACED_BLANKS: usize = PLACED_LETTERS + MAX_LINE_LENGTH;
+const PLACED_TILES: usize = HAS_CROSS + CELLS;
+const PLACED_BLANKS: usize = PLACED_TILES + MAX_LINE_LENGTH;
 const SEEN_SINGLE_TILES: usize = PLACED_BLANKS + MAX_LINE_LENGTH;
 const SEEN_SINGLE_TILES_SIZE: usize = 2 * LETTERS * CELLS;
 
@@ -56,8 +64,29 @@ export const MOVE_POINTS: usize = SEEN_SINGLE_TILES + SEEN_SINGLE_TILES_SIZE;
 export const MOVE_SPANS: usize = MOVE_POINTS + 8 * MOVES_CAPACITY;
 /** u8 */
 export const MOVE_TILES: usize = MOVE_SPANS + 2 * MOVES_CAPACITY;
+
+// The tables from here on are only for digraphs. Those of both directions have the leftward half first.
+/** u64, like `CELL_LETTERS`, but rightwards. */
+export const RIGHT_CELL_LETTERS: usize = MOVE_TILES + MAX_LINE_LENGTH * MOVES_CAPACITY;
+/** u64, tiles that the perpendicular word allows, as bits. */
+export const CELL_MASKS: usize = RIGHT_CELL_LETTERS + 8 * CELLS;
+/** u64, for each tile, the letter that the rack runs out of together with it as a bit, or 0 if others have it too. */
+export const ONLY_LETTERS: usize = CELL_MASKS + 8 * CELLS;
+/** u8, letters of each tile in the order of the traversal, then 0. For both directions. */
+export const TILE_LETTERS: usize = ONLY_LETTERS + 8 * LETTERS;
+export const MAX_TILE_LETTERS: usize = 8;
+/** u8, tiles ordered by their leading letter. For both directions. */
+export const LED_TILES: usize = TILE_LETTERS + 2 * TILES * MAX_TILE_LETTERS;
+/** u8, where the tiles of each leading letter start in `LED_TILES`, and where the last ones end. For both directions. */
+export const LED_TILES_STARTS: usize = LED_TILES + 2 * LETTERS;
+/** u8, whether a sequence in `DIGRAPH_SPELLINGS` starts with the tile. */
+export const STARTS_DIGRAPH: usize = LED_TILES_STARTS + 2 * (LETTERS + 1);
+/** u8, sequences of tiles that together spell a digraph, each followed by `NO_TILE`, and one more `NO_TILE`. */
+export const DIGRAPH_SPELLINGS: usize = STARTS_DIGRAPH + TILES;
+export const DIGRAPH_SPELLINGS_SIZE: usize = 1024;
+
 /** Where the serialized dictionary starts. */
-export const DICTIONARY: usize = MOVE_TILES + MAX_LINE_LENGTH * MOVES_CAPACITY;
+export const DICTIONARY: usize = (DIGRAPH_SPELLINGS + DIGRAPH_SPELLINGS_SIZE + 7) & ~7;
 
 let arcLabels: usize = 0;
 let arcTargets: usize = 0;
@@ -150,7 +179,7 @@ export function runPass(vertical: bool, length: i32, linesCount: i32, isBoardEmp
 
 function generateLeft(position: i32, ref: i32): void {
   if (position >= 0 && isFilled(position)) {
-    const nextRef = getArc(ref, load<u8>(CELL_TILES + lineBase + position));
+    const nextRef = readTile(ref, position, true);
 
     if (nextRef != 0) {
       recordLeftIfWord(nextRef, position);
@@ -182,7 +211,7 @@ function generateRight(position: i32, ref: i32): void {
   }
 
   if (isFilled(position)) {
-    const nextRef = getArc(ref, load<u8>(CELL_TILES + lineBase + position));
+    const nextRef = readTile(ref, position, false);
 
     if (nextRef != 0) {
       recordRightIfWord(nextRef, position);
@@ -203,8 +232,9 @@ function placeAt(position: i32, firstArc: i32, leftward: bool): void {
   }
 
   const hasBlank = blanksLeft > 0;
+  const cellLetters = HAS_DIGRAPHS && !leftward ? RIGHT_CELL_LETTERS : CELL_LETTERS;
   const allowed =
-    load<u64>(CELL_LETTERS + ((<usize>(lineBase + position)) << 3)) & (hasBlank ? u64.MAX_VALUE : rackLetters);
+    load<u64>(cellLetters + ((<usize>(lineBase + position)) << 3)) & (hasBlank ? u64.MAX_VALUE : rackLetters);
 
   if (allowed == 0) {
     return;
@@ -217,34 +247,66 @@ function placeAt(position: i32, firstArc: i32, leftward: bool): void {
 
     if ((allowed & bit) != 0) {
       const nextRef = load<i32>(arcTargets + (arc << 2));
-      const rackCount = RACK_COUNTS + ((<usize>letter) << 2);
-      const count = load<i32>(rackCount);
-      store<u8>(PLACED_LETTERS + position, <u8>letter);
-      ++placedCount;
 
-      if (count > 0) {
-        store<u8>(PLACED_BLANKS + position, 0);
-        store<i32>(rackCount, count - 1);
-        rackLetters = count == 1 ? rackLetters & ~bit : rackLetters;
-        afterPlacement(position, nextRef, leftward);
-        store<i32>(rackCount, count);
-        rackLetters |= bit;
+      if (HAS_DIGRAPHS) {
+        placeTilesLedBy(letter, position, nextRef, leftward, hasBlank);
+      } else {
+        placeTile(letter, bit, position, nextRef, leftward, hasBlank);
       }
-
-      if (hasBlank) {
-        store<u8>(PLACED_BLANKS + position, 1);
-        --blanksLeft;
-        afterPlacement(position, nextRef, leftward);
-        ++blanksLeft;
-      }
-
-      --placedCount;
     }
 
     if (label >= LAST_ARC_FLAG) {
       return;
     }
   }
+}
+
+/** `ref` is where the leading letter leads. */
+function placeTilesLedBy(letter: i32, position: i32, ref: i32, leftward: bool, hasBlank: bool): void {
+  const starts = LED_TILES_STARTS + (leftward ? 0 : LETTERS + 1) + letter;
+  const tiles = LED_TILES + (leftward ? 0 : LETTERS);
+  const end = <usize>load<u8>(starts + 1);
+  const mask = load<u64>(CELL_MASKS + ((<usize>(lineBase + position)) << 3));
+
+  for (let index = <usize>load<u8>(starts); index < end; ++index) {
+    const tile = <i32>load<u8>(tiles + index);
+
+    if ((mask & ((<u64>1) << tile)) == 0 || (!hasBlank && load<i32>(RACK_COUNTS + ((<usize>tile) << 2)) == 0)) {
+      continue;
+    }
+
+    const nextRef = readLetters(ref, lettersOf(tile, leftward) + 1);
+
+    if (nextRef != 0) {
+      placeTile(tile, load<u64>(ONLY_LETTERS + ((<usize>tile) << 3)), position, nextRef, leftward, hasBlank);
+    }
+  }
+}
+
+/** Places the tile from the rack, and then a blank in its place. The rack runs out of `letters` with the last one. */
+function placeTile(tile: i32, letters: u64, position: i32, ref: i32, leftward: bool, hasBlank: bool): void {
+  const rackCount = RACK_COUNTS + ((<usize>tile) << 2);
+  const count = load<i32>(rackCount);
+  store<u8>(PLACED_TILES + position, <u8>tile);
+  ++placedCount;
+
+  if (count > 0) {
+    store<u8>(PLACED_BLANKS + position, 0);
+    store<i32>(rackCount, count - 1);
+    rackLetters = count == 1 ? rackLetters & ~letters : rackLetters;
+    afterPlacement(position, ref, leftward);
+    store<i32>(rackCount, count);
+    rackLetters |= letters;
+  }
+
+  if (hasBlank) {
+    store<u8>(PLACED_BLANKS + position, 1);
+    --blanksLeft;
+    afterPlacement(position, ref, leftward);
+    ++blanksLeft;
+  }
+
+  --placedCount;
 }
 
 function afterPlacement(position: i32, ref: i32, leftward: bool): void {
@@ -270,6 +332,10 @@ function recordRightIfWord(ref: i32, position: i32): void {
 }
 
 function record(startPosition: i32, endPosition: i32): void {
+  if (HAS_DIGRAPHS && spansDigraph(startPosition, endPosition)) {
+    return;
+  }
+
   if (placedCount == 1 && wasSeen(startPosition)) {
     return;
   }
@@ -289,14 +355,14 @@ function record(startPosition: i32, endPosition: i32): void {
       continue;
     }
 
-    const letter = <usize>load<u8>(PLACED_LETTERS + position);
+    const placedTile = <usize>load<u8>(PLACED_TILES + position);
     const isBlank = load<u8>(PLACED_BLANKS + position) != 0;
-    const points = load<i32>(LETTER_POINTS + (letter << 2));
+    const points = load<i32>(TILE_POINTS + (placedTile << 2));
     const requiredPoints = load<i32>(REQUIRED_POINTS + cell4);
     const isMultiplied = requiredPoints == -1 || requiredPoints == points;
     const tileScore = (isBlank ? blankScore : <f64>points) * (isMultiplied ? load<i32>(LETTER_MULTIPLIERS + cell4) : 1);
     const cellWordMultiplier = <f64>load<i32>(WORD_MULTIPLIERS + cell4);
-    const code = load<u8>(LETTER_TILES + letter);
+    const code = load<u8>(TILE_CODES + placedTile);
 
     mainScore += tileScore;
     wordMultiplier *= cellWordMultiplier;
@@ -325,6 +391,45 @@ function record(startPosition: i32, endPosition: i32): void {
   }
 }
 
+function spansDigraph(startPosition: i32, endPosition: i32): bool {
+  for (let position = startPosition; position < endPosition; ++position) {
+    if (load<u8>(STARTS_DIGRAPH + tileAt(position)) != 0 && startsDigraph(position, endPosition)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function startsDigraph(startPosition: i32, endPosition: i32): bool {
+  let spelling = DIGRAPH_SPELLINGS;
+
+  while (load<u8>(spelling) != NO_TILE) {
+    let position = startPosition;
+
+    while (position <= endPosition && load<u8>(spelling) == tileAt(position)) {
+      ++spelling;
+      ++position;
+    }
+
+    if (load<u8>(spelling) == NO_TILE) {
+      return true;
+    }
+
+    while (load<u8>(spelling) != NO_TILE) {
+      ++spelling;
+    }
+
+    ++spelling;
+  }
+
+  return false;
+}
+
+function tileAt(position: i32): u8 {
+  return isFilled(position) ? load<u8>(CELL_TILES + lineBase + position) - 1 : load<u8>(PLACED_TILES + position);
+}
+
 /** Both passes find the moves that place a single tile. */
 function wasSeen(startPosition: i32): bool {
   let position = startPosition;
@@ -334,8 +439,8 @@ function wasSeen(startPosition: i32): bool {
   }
 
   const cell = <usize>load<i32>(GLOBAL_CELLS + ((<usize>(lineBase + position)) << 2));
-  const letter = <usize>load<u8>(PLACED_LETTERS + position);
-  const key = SEEN_SINGLE_TILES + 2 * (cell * LETTERS + letter) + load<u8>(PLACED_BLANKS + position);
+  const tile = <usize>load<u8>(PLACED_TILES + position);
+  const key = SEEN_SINGLE_TILES + 2 * (cell * LETTERS + tile) + load<u8>(PLACED_BLANKS + position);
   const seen = load<u8>(key) != 0;
   store<u8>(key, 1);
   return seen;
@@ -344,6 +449,26 @@ function wasSeen(startPosition: i32): bool {
 function flushMoves(): void {
   flush(movesCount);
   movesCount = 0;
+}
+
+/** Reads a tile on the board. */
+function readTile(ref: i32, position: i32, leftward: bool): i32 {
+  const tile = <i32>load<u8>(CELL_TILES + lineBase + position);
+  return HAS_DIGRAPHS ? readLetters(ref, lettersOf(tile - 1, leftward)) : getArc(ref, tile);
+}
+
+function readLetters(ref: i32, letters: usize): i32 {
+  let nextRef = ref;
+
+  for (let address = letters; nextRef != 0 && load<u8>(address) != 0; ++address) {
+    nextRef = getArc(nextRef, load<u8>(address));
+  }
+
+  return nextRef;
+}
+
+function lettersOf(tile: i32, leftward: bool): usize {
+  return TILE_LETTERS + ((leftward ? 0 : TILES) + tile) * MAX_TILE_LETTERS;
 }
 
 /** Labels of last arcs are above every letter, so the scan also stops at the end of the state. */

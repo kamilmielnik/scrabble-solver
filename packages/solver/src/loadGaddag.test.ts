@@ -39,8 +39,20 @@ describe('loadGaddag', () => {
     expect(countWasmPasses(getConfig(Game.Scrabble, Locale.EN_US))).toBe(2);
   });
 
-  it('solves in TypeScript when a tile has several letters', () => {
-    expect(countWasmPasses(getConfig(Game.Scrabble, Locale.ES_ES))).toBe(0);
+  it('solves in WebAssembly when a tile has several letters', () => {
+    expect(countWasmPasses(getConfig(Game.Scrabble, Locale.ES_ES))).toBe(2);
+  });
+
+  it('solves in turns with and without digraphs', () => {
+    const gaddag = loadGaddag(Gaddag.fromArray(WORDS).serialize());
+    const english = getConfig(Game.Scrabble, Locale.EN_US);
+    const spanish = getConfig(Game.Scrabble, Locale.ES_ES);
+    const rack = ['c', 'h', 'ch', 'a', 't'];
+
+    for (let turn = 0; turn < 2; ++turn) {
+      expect(solveWords(gaddag, english, ['c', 'h', 'a', 't'])).toEqual(['at', 'cat', 'chat', 'tac']);
+      expect(solveTiles(gaddag, spanish, rack)).toEqual(['a|t', 'ch|a|t', 'c|a|t', 't|a|c']);
+    }
   });
 
   it('keeps the results of dictionaries loaded at the same time apart', () => {
@@ -72,8 +84,12 @@ function countWasmPasses(config: Config): number {
   return runPass.mock.calls.length;
 }
 
-function solveWords(gaddag: Gaddag, config: Config): string[] {
-  const tiles = ['a', 't'].map((character) => new Tile({ character }));
+function solveWords(gaddag: Gaddag, config: Config, rack?: string[]): string[] {
+  return solveTiles(gaddag, config, rack).map((tiles) => tiles.replaceAll('|', ''));
+}
+
+function solveTiles(gaddag: Gaddag, config: Config, rack = ['a', 't']): string[] {
+  const tiles = rack.map((character) => new Tile({ character }));
   const results = solve(gaddag, config, Board.create(config.boardWidth, config.boardHeight), tiles);
-  return Array.from(new Set(results.map((result) => result.tiles.join(''))));
+  return Array.from(new Set(results.map((result) => result.tiles.join('|')))).sort();
 }

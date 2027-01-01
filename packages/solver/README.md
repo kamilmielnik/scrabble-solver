@@ -7,8 +7,8 @@ The brains of Scrabble Solver.
 ## WebAssembly
 
 `loadGaddag` reads a serialized dictionary like `Gaddag.deserialize` does, but into the memory of a WebAssembly
-instance, which makes `solve` and `solvePacked` faster with it. Languages with tiles of several letters (Catalan and
-Spanish) and platforms without WebAssembly use the TypeScript solver, with the same results.
+instance, which makes `solve` and `solvePacked` faster with it. Platforms without WebAssembly use the TypeScript solver,
+with the same results.
 
 Its source is `wasm/traversal.ts`, in AssemblyScript. Compile it into `src/traversalWasm.ts` after changing it:
 
