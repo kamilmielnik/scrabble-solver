@@ -10,8 +10,8 @@ The brains of Scrabble Solver.
 instance, which makes `solve` and `solvePacked` faster with it. Platforms without WebAssembly use the TypeScript solver,
 with the same results.
 
-Its source is `wasm/traversal.ts`, in AssemblyScript. Compile it into `src/traversalWasm.ts` after changing it, or a
-test will fail:
+Its source is `wasm/traversal.ts`, in AssemblyScript. `bun run build` and `bun run test` compile it into
+`src/traversalWasm.ts`, which is not committed. To do only that, use:
 
 ```sh
 bun run build:wasm

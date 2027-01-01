@@ -8,6 +8,7 @@ build/
 coverage/
 next-env.d.ts
 node_modules/
+packages/solver/src/traversalWasm.ts
 playwright-report/
 test-results/
 *.db
