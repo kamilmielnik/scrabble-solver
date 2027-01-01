@@ -34,7 +34,7 @@
     "build": "tsc --project tsconfig.build.json && bun check",
     "build:wasm": "bun scripts/build-wasm.ts",
     "clean": "rimraf build/",
-    "test": "bun test --timeout 180000 src benchmarks"
+    "test": "bun test --timeout 180000 src benchmarks scripts"
   },
   "dependencies": {
     "@kamilmielnik/gaddag": "5.0.0",
