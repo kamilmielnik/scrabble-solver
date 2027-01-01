@@ -92,7 +92,7 @@ export const DICTIONARY: usize = (DIGRAPH_SPELLINGS + DIGRAPH_SPELLINGS_SIZE + 7
 let states: usize = 0;
 let rootRef: i32 = 0;
 
-let blanksLeft: i32 = 0;
+let rackBlanks: i32 = 0;
 let rackLetters: u64 = 0;
 let rackTotal: i32 = 0;
 let rackSize: i32 = 0;
@@ -109,7 +109,6 @@ let anchorPosition: i32 = 0;
 let anchorRightOpen: bool = false;
 let limit: i32 = 0;
 let leftMost: i32 = 0;
-let placedCount: i32 = 0;
 let movesCount: i32 = 0;
 
 /** Reads the moves found since the last call. */
@@ -131,7 +130,7 @@ export function start(
   multiplierOfBingo: f64,
   tiles: i32,
 ): void {
-  blanksLeft = blanks;
+  rackBlanks = blanks;
   rackLetters = ((<u64>lettersHi) << 32) | <u64>lettersLo;
   rackTotal = total;
   rackSize = size;
@@ -139,7 +138,6 @@ export function start(
   bingoScore = scoreOfBingo;
   bingoMultiplier = multiplierOfBingo;
   tilesPerMove = tiles;
-  placedCount = 0;
   movesCount = 0;
   memory.fill(SEEN_SINGLE_TILES, 0, SEEN_SINGLE_TILES_SIZE);
 }
@@ -169,20 +167,24 @@ export function runPass(vertical: bool, length: i32, linesCount: i32, isBoardEmp
         ++limit;
       }
 
-      generateLeft(position, rootRef);
+      generateLeft(position, rootRef, rackLetters, rackBlanks, rackTotal);
     }
   }
 
   flushMoves();
 }
 
-function generateLeft(position: i32, ref: i32): void {
+/**
+ * What is left on the rack travels in parameters, because globals are in memory and parameters in registers:
+ * `letters` lead the tiles left, as bits, and `tilesLeft` is how many there are, together with blanks.
+ */
+function generateLeft(position: i32, ref: i32, letters: u64, blanksLeft: i32, tilesLeft: i32): void {
   if (position >= 0 && isFilled(position)) {
     const nextRef = readTile(ref, position, true);
 
     if (nextRef != 0) {
-      recordLeftIfWord(nextRef, position);
-      generateLeft(position - 1, nextRef);
+      recordLeftIfWord(nextRef, position, tilesLeft);
+      generateLeft(position - 1, nextRef, letters, blanksLeft, tilesLeft);
     }
 
     return;
@@ -196,15 +198,15 @@ function generateLeft(position: i32, ref: i32): void {
 
   if ((load<u64>(state) & SEPARATOR_BIT) != 0) {
     leftMost = position + 1;
-    generateRight(anchorPosition + 1, load<i32>(state + TARGETS));
+    generateRight(anchorPosition + 1, load<i32>(state + TARGETS), letters, blanksLeft, tilesLeft);
   }
 
   if (position >= 0 && (position == anchorPosition || anchorPosition - position <= limit)) {
-    placeAt(position, state, true);
+    placeAt(position, state, true, letters, blanksLeft, tilesLeft);
   }
 }
 
-function generateRight(position: i32, ref: i32): void {
+function generateRight(position: i32, ref: i32, letters: u64, blanksLeft: i32, tilesLeft: i32): void {
   if (position >= lineLength) {
     return;
   }
@@ -213,38 +215,48 @@ function generateRight(position: i32, ref: i32): void {
     const nextRef = readTile(ref, position, false);
 
     if (nextRef != 0) {
-      recordRightIfWord(nextRef, position);
-      generateRight(position + 1, nextRef);
+      recordRightIfWord(nextRef, position, tilesLeft);
+      generateRight(position + 1, nextRef, letters, blanksLeft, tilesLeft);
     }
 
     return;
   }
 
   if (hasArcs(ref)) {
-    placeAt(position, stateOf(ref), false);
+    placeAt(position, stateOf(ref), false, letters, blanksLeft, tilesLeft);
   }
 }
 
-function placeAt(position: i32, state: usize, leftward: bool): void {
-  if (placedCount >= rackTotal) {
+/** It is inlined, with everything it calls, so that each direction gets code of its own. */
+@inline
+function placeAt(
+  position: i32,
+  state: usize,
+  leftward: bool,
+  letters: u64,
+  blanksLeft: i32,
+  tilesLeft: i32,
+): void {
+  if (tilesLeft == 0) {
     return;
   }
 
-  const hasBlank = blanksLeft > 0;
   const cellLetters = HAS_DIGRAPHS && !leftward ? RIGHT_CELL_LETTERS : CELL_LETTERS;
-  const letters = load<u64>(state);
+  const stateLetters = load<u64>(state);
   let allowed =
-    letters & load<u64>(cellLetters + ((<usize>(lineBase + position)) << 3)) & (hasBlank ? u64.MAX_VALUE : rackLetters);
+    stateLetters &
+    load<u64>(cellLetters + ((<usize>(lineBase + position)) << 3)) &
+    (blanksLeft > 0 ? u64.MAX_VALUE : letters);
 
   while (allowed != 0) {
     const letter = <i32>ctz(allowed);
     const bit = allowed & (0 - allowed);
-    const nextRef = loadTarget(state, letters, bit);
+    const nextRef = loadTarget(state, stateLetters, bit);
 
     if (HAS_DIGRAPHS) {
-      placeTilesLedBy(letter, position, nextRef, leftward, hasBlank);
+      placeTilesLedBy(letter, position, nextRef, leftward, letters, blanksLeft, tilesLeft);
     } else {
-      placeTile(letter, bit, position, nextRef, leftward, hasBlank);
+      placeTile(letter, bit, position, nextRef, leftward, letters, blanksLeft, tilesLeft);
     }
 
     allowed ^= bit;
@@ -252,7 +264,16 @@ function placeAt(position: i32, state: usize, leftward: bool): void {
 }
 
 /** `ref` is where the leading letter leads. */
-function placeTilesLedBy(letter: i32, position: i32, ref: i32, leftward: bool, hasBlank: bool): void {
+@inline
+function placeTilesLedBy(
+  letter: i32,
+  position: i32,
+  ref: i32,
+  leftward: bool,
+  letters: u64,
+  blanksLeft: i32,
+  tilesLeft: i32,
+): void {
   const starts = LED_TILES_STARTS + (leftward ? 0 : LETTERS + 1) + letter;
   const tiles = LED_TILES + (leftward ? 0 : LETTERS);
   const end = <usize>load<u8>(starts + 1);
@@ -261,67 +282,79 @@ function placeTilesLedBy(letter: i32, position: i32, ref: i32, leftward: bool, h
   for (let index = <usize>load<u8>(starts); index < end; ++index) {
     const tile = <i32>load<u8>(tiles + index);
 
-    if ((mask & ((<u64>1) << tile)) == 0 || (!hasBlank && load<i32>(RACK_COUNTS + ((<usize>tile) << 2)) == 0)) {
+    if ((mask & ((<u64>1) << tile)) == 0 || (blanksLeft == 0 && load<i32>(RACK_COUNTS + ((<usize>tile) << 2)) == 0)) {
       continue;
     }
 
     const nextRef = readLetters(ref, lettersOf(tile, leftward) + 1);
 
     if (nextRef != 0) {
-      placeTile(tile, load<u64>(ONLY_LETTERS + ((<usize>tile) << 3)), position, nextRef, leftward, hasBlank);
+      const onlyLetter = load<u64>(ONLY_LETTERS + ((<usize>tile) << 3));
+      placeTile(tile, onlyLetter, position, nextRef, leftward, letters, blanksLeft, tilesLeft);
     }
   }
 }
 
-/** Places the tile from the rack, and then a blank in its place. The rack runs out of `letters` with the last one. */
-function placeTile(tile: i32, letters: u64, position: i32, ref: i32, leftward: bool, hasBlank: bool): void {
+/** Places the tile from the rack, and then a blank in its place. The rack runs out of `onlyLetter` with the last one. */
+@inline
+function placeTile(
+  tile: i32,
+  onlyLetter: u64,
+  position: i32,
+  ref: i32,
+  leftward: bool,
+  letters: u64,
+  blanksLeft: i32,
+  tilesLeft: i32,
+): void {
   const rackCount = RACK_COUNTS + ((<usize>tile) << 2);
   const count = load<i32>(rackCount);
   store<u8>(PLACED_TILES + position, <u8>tile);
-  ++placedCount;
 
   if (count > 0) {
     store<u8>(PLACED_BLANKS + position, 0);
     store<i32>(rackCount, count - 1);
-    rackLetters = count == 1 ? rackLetters & ~letters : rackLetters;
-    afterPlacement(position, ref, leftward);
+    afterPlacement(position, ref, leftward, count == 1 ? letters & ~onlyLetter : letters, blanksLeft, tilesLeft - 1);
     store<i32>(rackCount, count);
-    rackLetters |= letters;
   }
 
-  if (hasBlank) {
+  if (blanksLeft > 0) {
     store<u8>(PLACED_BLANKS + position, 1);
-    --blanksLeft;
-    afterPlacement(position, ref, leftward);
-    ++blanksLeft;
+    afterPlacement(position, ref, leftward, letters, blanksLeft - 1, tilesLeft - 1);
   }
-
-  --placedCount;
 }
 
-function afterPlacement(position: i32, ref: i32, leftward: bool): void {
+@inline
+function afterPlacement(
+  position: i32,
+  ref: i32,
+  leftward: bool,
+  letters: u64,
+  blanksLeft: i32,
+  tilesLeft: i32,
+): void {
   if (leftward) {
-    recordLeftIfWord(ref, position);
-    generateLeft(position - 1, ref);
+    recordLeftIfWord(ref, position, tilesLeft);
+    generateLeft(position - 1, ref, letters, blanksLeft, tilesLeft);
   } else {
-    recordRightIfWord(ref, position);
-    generateRight(position + 1, ref);
+    recordRightIfWord(ref, position, tilesLeft);
+    generateRight(position + 1, ref, letters, blanksLeft, tilesLeft);
   }
 }
 
-function recordLeftIfWord(ref: i32, position: i32): void {
+function recordLeftIfWord(ref: i32, position: i32, tilesLeft: i32): void {
   if ((ref & 1) != 0 && anchorRightOpen && position < anchorPosition && isOpen(position - 1)) {
-    record(position, anchorPosition);
+    record(position, anchorPosition, rackTotal - tilesLeft);
   }
 }
 
-function recordRightIfWord(ref: i32, position: i32): void {
+function recordRightIfWord(ref: i32, position: i32, tilesLeft: i32): void {
   if ((ref & 1) != 0 && isOpen(position + 1)) {
-    record(leftMost, position);
+    record(leftMost, position, rackTotal - tilesLeft);
   }
 }
 
-function record(startPosition: i32, endPosition: i32): void {
+function record(startPosition: i32, endPosition: i32, placedCount: i32): void {
   if (HAS_DIGRAPHS && spansDigraph(startPosition, endPosition)) {
     return;
   }
