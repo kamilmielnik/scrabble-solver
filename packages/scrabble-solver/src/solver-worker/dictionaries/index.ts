@@ -1,2 +1,3 @@
-export { deleteDictionary, getDictionary } from './getDictionary';
+export { deleteDictionary, getDictionary, getDictionaryVersion } from './getDictionary';
+export { readVersion } from './readVersion';
 export { revalidateDictionary } from './revalidateDictionary';

@@ -1,10 +1,11 @@
 import { type Locale } from '@scrabble-solver/types';
 
 import { buildDictionary } from './buildDictionary';
-import { DICTIONARY_CACHE } from './constants';
+import { DICTIONARY_CACHE, VERSION_HEADER } from './constants';
 import { expirationManager } from './expirationManager';
 import { getDictionaryDownloadUrl } from './getDictionaryDownloadUrl';
 import { getDictionaryUrl } from './getDictionaryUrl';
+import { readVersion } from './readVersion';
 import { clearRevalidatedAt, readRevalidatedAt, writeRevalidatedAt } from './revalidatedAt';
 
 const REVALIDATION_INTERVAL = 60 * 60 * 1000;
@@ -95,7 +96,9 @@ async function revalidate(locale: Locale): Promise<void> {
   const compact = await response.arrayBuffer();
 
   try {
-    await cache.put(url, new Response(await buildDictionary(compact), { headers: getVersionHeaders(response) }));
+    const headers = getVersionHeaders(response);
+    const request = new Request(url, { headers: { [VERSION_HEADER]: readVersion(headers) ?? '' } });
+    await cache.put(request, new Response(await buildDictionary(compact), { headers }));
   } catch (error) {
     failedAt[locale] = Date.now();
     throw error;

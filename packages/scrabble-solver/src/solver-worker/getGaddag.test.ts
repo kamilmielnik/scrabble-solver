@@ -1,11 +1,14 @@
 import { Gaddag } from '@kamilmielnik/gaddag';
 import { packGaddag } from '@scrabble-solver/solver';
 import { Locale } from '@scrabble-solver/types';
-import { describe, expect, it, mock } from 'bun:test';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
 
+import { readVersion } from './dictionaries/readVersion';
 import type * as getGaddagModule from './getGaddag';
 
 let dictionary: Response | undefined;
+let version: string | undefined;
+let readsCount = 0;
 const deletedLocales: Locale[] = [];
 
 await mock.module('./dictionaries', () => ({
@@ -13,8 +16,18 @@ await mock.module('./dictionaries', () => ({
     deletedLocales.push(locale);
     return Promise.resolve();
   },
-  getDictionary: () => Promise.resolve(dictionary),
+  getDictionary: () => {
+    ++readsCount;
+    return Promise.resolve(dictionary);
+  },
+  getDictionaryVersion: () => Promise.resolve(version),
+  readVersion,
 }));
+
+beforeEach(() => {
+  version = undefined;
+  readsCount = 0;
+});
 
 const { getGaddag }: typeof getGaddagModule = await import('./getGaddag');
 
@@ -83,6 +96,22 @@ describe('getGaddag', () => {
     expect(first?.has('scrabble')).toBe(true);
     expect(second).not.toBe(first);
     expect(second?.has('solver')).toBe(true);
+  });
+
+  it('does not read a cached dictionary whose version it already has', async () => {
+    dictionary = createDictionary(['scrabble'], { etag: '"v1"' });
+    version = '"v1"';
+    const first = await getGaddag(Locale.IT_IT);
+    const second = await getGaddag(Locale.IT_IT);
+
+    expect(first?.has('scrabble')).toBe(true);
+    expect(second).toBe(first);
+    expect(readsCount).toBe(1);
+
+    dictionary = createDictionary(['solver'], { etag: '"v2"' });
+    version = '"v2"';
+
+    expect((await getGaddag(Locale.IT_IT))?.has('solver')).toBe(true);
   });
 
   it('falls back to the Date header for responses without an ETag', async () => {

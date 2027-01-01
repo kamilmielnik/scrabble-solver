@@ -1,7 +1,7 @@
 import { type Dictionary, loadGaddag } from '@scrabble-solver/solver';
 import { type Locale } from '@scrabble-solver/types';
 
-import { deleteDictionary, getDictionary } from './dictionaries';
+import { deleteDictionary, getDictionary, getDictionaryVersion, readVersion } from './dictionaries';
 
 interface DeserializedDictionary {
   gaddag: Dictionary;
@@ -18,14 +18,22 @@ const deserializedDictionaries: Partial<Record<Locale, DeserializedDictionary>> 
  * dictionary instead of getting a 304 for the broken bytes.
  */
 export async function getGaddag(locale: Locale): Promise<Dictionary | undefined> {
+  // Read from the cache rather than tracked in memory, so a dictionary another
+  // tab downloaded into the shared cache is picked up here too.
+  const cachedVersion = await getDictionaryVersion(locale);
+  const deserialized = deserializedDictionaries[locale];
+
+  if (deserialized && deserialized.version === cachedVersion) {
+    return deserialized.gaddag;
+  }
+
   const response = await getDictionary(locale);
 
   if (typeof response === 'undefined') {
     return undefined;
   }
 
-  const version = readVersion(response);
-  const deserialized = deserializedDictionaries[locale];
+  const version = readVersion(response.headers);
 
   if (deserialized && deserialized.version === version) {
     return deserialized.gaddag;
@@ -44,19 +52,4 @@ export async function getGaddag(locale: Locale): Promise<Dictionary | undefined>
     await deleteDictionary(locale);
     return undefined;
   }
-}
-
-/**
- * Read from the cached response rather than tracked in memory, so a dictionary
- * another tab downloaded into the shared cache is picked up here too.
- */
-function readVersion(response: Response): string | undefined {
-  const etag = response.headers.get('etag');
-
-  if (etag !== null) {
-    return etag;
-  }
-
-  const parts = ['date', 'content-length'].map((name) => response.headers.get(name) ?? '');
-  return parts.every((part) => part === '') ? undefined : parts.join('|');
 }
