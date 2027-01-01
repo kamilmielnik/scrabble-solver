@@ -1,4 +1,5 @@
-import { Gaddag } from '@kamilmielnik/gaddag';
+import { type Gaddag } from '@kamilmielnik/gaddag';
+import { loadGaddag } from '@scrabble-solver/solver';
 import { type Locale } from '@scrabble-solver/types';
 
 import { deleteDictionary, getDictionary } from './dictionaries';
@@ -32,7 +33,7 @@ export async function getGaddag(locale: Locale): Promise<Gaddag | undefined> {
   }
 
   try {
-    const gaddag = Gaddag.deserialize(new Uint8Array(await response.arrayBuffer()));
+    const gaddag = loadGaddag(new Uint8Array(await response.arrayBuffer()));
 
     if (typeof version !== 'undefined') {
       deserializedDictionaries[locale] = { gaddag, version };

@@ -12,7 +12,9 @@ import {
   NO_TILE,
 } from '@scrabble-solver/types';
 
+import { getWasmTraversal } from './loadGaddag';
 import { encodeSpan, MoveBuffer } from './MoveBuffer';
+import { type WasmTraversal } from './WasmTraversal';
 
 const MAX_ALPHABET_SIZE = 64;
 
@@ -20,6 +22,9 @@ const MAX_ALPHABET_SIZE = 64;
 const MAX_BOARD_DIMENSION = 32;
 
 const NO_LETTERS = new Int32Array(0);
+
+/** What WebAssembly sees instead of a tile on the board that is in no word: it is above every letter. */
+const UNPLAYABLE_LETTER = 64;
 
 interface DigraphWindow {
   candidateIndex: number;
@@ -38,6 +43,9 @@ interface DigraphWindow {
  * emitted into a {@link MoveBuffer} — placed tiles plus placement — from which
  * {@link Result.fromPacked} rebuilds the full cells and collisions against the
  * board.
+ *
+ * With a dictionary from {@link loadGaddag}, `wasm/traversal.ts` does everything from {@link MoveGenerator.generateLeft}
+ * on, unless there are tiles of several letters. Change both together.
  */
 export class MoveGenerator {
   private readonly gaddag: Gaddag;
@@ -135,6 +143,7 @@ export class MoveGenerator {
   private readonly seenSingleTiles = new Set<number>();
   private readonly moves: MoveBuffer;
   private readonly tileRanks: Uint8Array;
+  private readonly wasmTraversal: WasmTraversal | undefined;
 
   constructor(gaddag: Gaddag, config: Config, board: Board, tiles: Tile[]) {
     this.gaddag = gaddag;
@@ -340,15 +349,58 @@ export class MoveGenerator {
     this.placedAt = new Int32Array(maxLineLength).fill(-1);
     this.placedBlankAt = new Uint8Array(maxLineLength);
     this.moves = new MoveBuffer(Math.min(this.rackTotal, maxLineLength));
+    this.wasmTraversal = this.hasOnlySingleLetters() ? getWasmTraversal(gaddag) : undefined;
   }
 
   public run(): PackedResults {
     if (this.rackTotal > 0) {
+      if (this.wasmTraversal) {
+        this.startWasmTraversal(this.wasmTraversal);
+      }
+
       this.runPass(true);
       this.runPass(false);
     }
 
     return this.moves.pack(this.alphaChars, this.tileRanks);
+  }
+
+  private hasOnlySingleLetters(): boolean {
+    return (
+      !this.hasDigraphs &&
+      this.alphaPlayable.every((isPlayable, alpha) => isPlayable === 0 || this.alphaOnlyLetter[alpha] !== 0) &&
+      this.boardLetters.every((letters, cellIndex) => this.boardFilled[cellIndex] === 0 || letters.length === 1)
+    );
+  }
+
+  private startWasmTraversal(wasmTraversal: WasmTraversal): void {
+    const { letterPoints, letterTiles, rackCounts } = wasmTraversal.tables;
+    const { bingo } = this.config;
+    rackCounts.fill(0);
+
+    for (let alpha = 0; alpha < this.alphaSize; ++alpha) {
+      const letter = this.alphaOnlyLetter[alpha];
+
+      if (letter !== 0) {
+        letterPoints[letter] = this.alphaPoints[alpha];
+        letterTiles[letter] = alpha;
+        rackCounts[letter] = this.rackCounts[alpha];
+      }
+    }
+
+    wasmTraversal.start(
+      {
+        bingoMultiplier: isMultiplierBingo(bingo) ? bingo.multiplier : 1,
+        bingoScore: isScoreBingo(bingo) ? bingo.score : 0,
+        blankScore: this.blankScore,
+        blanksCount: this.blanksLeft,
+        lettersHi: this.rackLettersHi,
+        lettersLo: this.rackLettersLo,
+        size: this.rackSize,
+        total: this.rackTotal,
+      },
+      this.moves,
+    );
   }
 
   private runPass(horizontal: boolean): void {
@@ -359,6 +411,11 @@ export class MoveGenerator {
 
     const centerLine = horizontal ? Math.floor(this.height / 2) : Math.floor(this.width / 2);
     const centerPos = horizontal ? Math.floor(this.width / 2) : Math.floor(this.height / 2);
+
+    if (this.wasmTraversal) {
+      this.runWasmPass(this.wasmTraversal, centerLine * this.lineLength + centerPos);
+      return;
+    }
 
     for (let line = 0; line < this.linesCount; ++line) {
       this.line = line;
@@ -414,6 +471,37 @@ export class MoveGenerator {
 
     this.computeCrossChecks();
     this.computeLetters();
+  }
+
+  private runWasmPass(wasmTraversal: WasmTraversal, centerIndex: number): void {
+    const { tables } = wasmTraversal;
+    tables.cellScores.set(this.passScore);
+    tables.crossScores.set(this.crossBase);
+    tables.globalCells.set(this.passGlobal);
+    tables.hasCross.set(this.hasCross);
+    tables.anchors.set(this.passAnchor);
+
+    if (this.boardIsEmpty) {
+      tables.anchors[centerIndex] = 1;
+    }
+
+    for (let passIndex = 0; passIndex < this.cellsCount; ++passIndex) {
+      const globalIndex = this.passGlobal[passIndex];
+      const bonusType = this.bonusType[globalIndex];
+      tables.letterMultipliers[passIndex] = bonusType === 1 ? this.bonusMult[globalIndex] : 1;
+      tables.requiredPoints[passIndex] = this.bonusReq[globalIndex];
+      tables.wordMultipliers[passIndex] = bonusType === 2 ? this.bonusMult[globalIndex] : 1;
+      tables.cellLetters[2 * passIndex] = this.leftLettersLo[passIndex];
+      tables.cellLetters[2 * passIndex + 1] = this.leftLettersHi[passIndex];
+      tables.cellTiles[passIndex] = this.passFilled[passIndex] === 1 ? getWasmTile(this.passLetters[passIndex][0]) : 0;
+    }
+
+    wasmTraversal.runPass({
+      isBoardEmpty: this.boardIsEmpty,
+      isHorizontal: this.isHorizontal,
+      lineLength: this.lineLength,
+      linesCount: this.linesCount,
+    });
   }
 
   /**
@@ -953,6 +1041,10 @@ export class MoveGenerator {
 
     return this.alphaChars[this.placedAt[position]];
   }
+}
+
+function getWasmTile(letter: number): number {
+  return letter > 0 ? letter : UNPLAYABLE_LETTER;
 }
 
 function areLettersPlayable(letters: Int32Array): boolean {

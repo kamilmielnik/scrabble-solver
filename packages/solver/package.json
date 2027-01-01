@@ -32,6 +32,7 @@
   "scripts": {
     "benchmark": "bun benchmarks/index.ts",
     "build": "tsc --project tsconfig.build.json && bun check",
+    "build:wasm": "bun scripts/build-wasm.ts",
     "clean": "rimraf build/",
     "test": "bun test --timeout 180000 src benchmarks"
   },

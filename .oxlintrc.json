@@ -43,6 +43,7 @@
     "scripts/record-screencast.ts",
     "packages/scrabble-solver/public/service-worker.js",
     "**/.next/**/*",
+    "packages/solver/wasm/traversal.ts",
     "training/board-reader/kernels.ts"
   ],
   "rules": {

@@ -17,6 +17,7 @@ import {
   unpackResults,
 } from '@scrabble-solver/types';
 
+import { getWasmTraversal, loadGaddag } from './loadGaddag';
 import { MoveGenerator } from './MoveGenerator';
 import { ReferenceSolver } from './ReferenceSolver';
 
@@ -70,6 +71,8 @@ interface DifferentialScenario {
 }
 
 const BLANK_CHARACTER = '?';
+
+const wasmGaddags = new WeakMap<Gaddag, Gaddag>();
 
 const BASIC_TILES: TileScores = { a: 1, b: 3, c: 3, d: 2 };
 
@@ -2711,7 +2714,17 @@ function generate(gaddag: Gaddag, config: Config, board: Board, rack: string[]):
 }
 
 function generateJson(gaddag: Gaddag, config: Config, board: Board, rack: string[]): ResultJson[] {
-  return unpackResults(new MoveGenerator(gaddag, config, board, createRack(rack)).run());
+  const results = unpackResults(new MoveGenerator(gaddag, config, board, createRack(rack)).run());
+  const wasmResults = unpackResults(new MoveGenerator(toWasmGaddag(gaddag), config, board, createRack(rack)).run());
+  expect(wasmResults).toEqual(results);
+  return results;
+}
+
+function toWasmGaddag(gaddag: Gaddag): Gaddag {
+  const wasmGaddag = wasmGaddags.get(gaddag) ?? loadGaddag(gaddag.serialize());
+  expect(getWasmTraversal(wasmGaddag)).toBeDefined();
+  wasmGaddags.set(gaddag, wasmGaddag);
+  return wasmGaddag;
 }
 
 function expectMatchesReference(gaddag: Gaddag, config: Config, board: Board, rack: string[]): Result[] {
