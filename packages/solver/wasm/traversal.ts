@@ -202,7 +202,7 @@ function generateLeft(position: i32, ref: i32, letters: u64, blanksLeft: i32, ti
   }
 
   if (position >= 0 && (position == anchorPosition || anchorPosition - position <= limit)) {
-    placeAt(position, state, true, letters, blanksLeft, tilesLeft);
+    inline.always(placeAt(position, state, true, letters, blanksLeft, tilesLeft));
   }
 }
 
@@ -223,20 +223,12 @@ function generateRight(position: i32, ref: i32, letters: u64, blanksLeft: i32, t
   }
 
   if (hasArcs(ref)) {
-    placeAt(position, stateOf(ref), false, letters, blanksLeft, tilesLeft);
+    inline.always(placeAt(position, stateOf(ref), false, letters, blanksLeft, tilesLeft));
   }
 }
 
-/** It is inlined, with everything it calls, so that each direction gets code of its own. */
-@inline
-function placeAt(
-  position: i32,
-  state: usize,
-  leftward: bool,
-  letters: u64,
-  blanksLeft: i32,
-  tilesLeft: i32,
-): void {
+/** It is inlined, with everything it calls, so that each direction gets code of its own. `bun fmt` rejects `@inline`. */
+function placeAt(position: i32, state: usize, leftward: bool, letters: u64, blanksLeft: i32, tilesLeft: i32): void {
   if (tilesLeft == 0) {
     return;
   }
@@ -254,9 +246,9 @@ function placeAt(
     const nextRef = loadTarget(state, stateLetters, bit);
 
     if (HAS_DIGRAPHS) {
-      placeTilesLedBy(letter, position, nextRef, leftward, letters, blanksLeft, tilesLeft);
+      inline.always(placeTilesLedBy(letter, position, nextRef, leftward, letters, blanksLeft, tilesLeft));
     } else {
-      placeTile(letter, bit, position, nextRef, leftward, letters, blanksLeft, tilesLeft);
+      inline.always(placeTile(letter, bit, position, nextRef, leftward, letters, blanksLeft, tilesLeft));
     }
 
     allowed ^= bit;
@@ -264,7 +256,6 @@ function placeAt(
 }
 
 /** `ref` is where the leading letter leads. */
-@inline
 function placeTilesLedBy(
   letter: i32,
   position: i32,
@@ -290,13 +281,12 @@ function placeTilesLedBy(
 
     if (nextRef != 0) {
       const onlyLetter = load<u64>(ONLY_LETTERS + ((<usize>tile) << 3));
-      placeTile(tile, onlyLetter, position, nextRef, leftward, letters, blanksLeft, tilesLeft);
+      inline.always(placeTile(tile, onlyLetter, position, nextRef, leftward, letters, blanksLeft, tilesLeft));
     }
   }
 }
 
 /** Places the tile from the rack, and then a blank in its place. The rack runs out of `onlyLetter` with the last one. */
-@inline
 function placeTile(
   tile: i32,
   onlyLetter: u64,
@@ -314,25 +304,19 @@ function placeTile(
   if (count > 0) {
     store<u8>(PLACED_BLANKS + position, 0);
     store<i32>(rackCount, count - 1);
-    afterPlacement(position, ref, leftward, count == 1 ? letters & ~onlyLetter : letters, blanksLeft, tilesLeft - 1);
+    inline.always(
+      afterPlacement(position, ref, leftward, count == 1 ? letters & ~onlyLetter : letters, blanksLeft, tilesLeft - 1),
+    );
     store<i32>(rackCount, count);
   }
 
   if (blanksLeft > 0) {
     store<u8>(PLACED_BLANKS + position, 1);
-    afterPlacement(position, ref, leftward, letters, blanksLeft - 1, tilesLeft - 1);
+    inline.always(afterPlacement(position, ref, leftward, letters, blanksLeft - 1, tilesLeft - 1));
   }
 }
 
-@inline
-function afterPlacement(
-  position: i32,
-  ref: i32,
-  leftward: bool,
-  letters: u64,
-  blanksLeft: i32,
-  tilesLeft: i32,
-): void {
+function afterPlacement(position: i32, ref: i32, leftward: bool, letters: u64, blanksLeft: i32, tilesLeft: i32): void {
   if (leftward) {
     recordLeftIfWord(ref, position, tilesLeft);
     generateLeft(position - 1, ref, letters, blanksLeft, tilesLeft);
