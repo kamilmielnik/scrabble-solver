@@ -57,7 +57,19 @@ describe('MoveBuffer', () => {
     expect(readWords(results)).toEqual(['cc', 'ca', 'ba', 'ab']);
   });
 
-  it('orders moves that differ only after the seventh tile', () => {
+  it('orders moves by direction and then by line, in whatever order they were found', () => {
+    const results = pack([
+      { end: 0, isHorizontal: false, line: 0, start: 0, tiles: [0] },
+      { end: 0, line: 31, start: 0, tiles: [1] },
+      { end: 0, isHorizontal: false, line: 31, start: 0, tiles: [2] },
+      { end: 0, line: 0, start: 0, tiles: [2] },
+      { end: 0, line: 8, start: 0, tiles: [0] },
+    ]);
+
+    expect(readWords(results)).toEqual(['c', 'a', 'b', 'a', 'c']);
+  });
+
+  it('orders moves that differ only in the last of many tiles', () => {
     const first = Array<number>(8).fill(0);
     const moves = [
       [...first, 2],
