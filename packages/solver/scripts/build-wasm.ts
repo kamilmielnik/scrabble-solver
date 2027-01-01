@@ -27,7 +27,7 @@ export const DIGRAPH_TRAVERSAL_WASM =
 
 async function compile(filename: string, options: string[]): Promise<string> {
   const filepath = path.join(directory, filename);
-  const command = $`bunx --package assemblyscript@0.28.21 asc traversal.ts -O3 --noAssert --converge --runtime stub ${options} --outFile ${filepath}`;
+  const command = $`asc traversal.ts -O3 --noAssert --converge --runtime stub ${options} --outFile ${filepath}`;
   await command.cwd(SOURCE_DIRECTORY);
   const wasm = await fs.readFile(filepath);
   console.log(`Compiled ${filename} into ${wasm.length} bytes`);
