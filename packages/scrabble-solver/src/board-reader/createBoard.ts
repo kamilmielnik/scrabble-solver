@@ -34,7 +34,10 @@ export function createBoard(cells: RecognizedCell[][], config: Config): Board {
         throw new BoardImageError('too-big');
       }
 
-      const tile = new Tile({ character, isBlank: isUsedBlank || value === BLANK_TILE });
+      const tile = new Tile({
+        character,
+        isBlank: isUsedBlank || value === BLANK_TILE || config.isBlankOnlyCharacter(character),
+      });
       board.updateCell(x, y, () => new Cell({ isEmpty: false, tile, x, y }));
     });
   });

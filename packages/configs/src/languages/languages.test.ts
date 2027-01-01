@@ -46,6 +46,7 @@ const BASE_GAMES: Record<LanguageName, GameName> = {
   frenchScrabble: 'scrabble',
   germanScrabble: 'scrabble',
   italianScrabble: 'scrabble',
+  norwegianScrabble: 'scrabble',
   persianScrabble: 'scrabble',
   polishLiteraki: 'literaki',
   polishScrabble: 'scrabble',
@@ -60,8 +61,14 @@ const BASE_GAMES: Record<LanguageName, GameName> = {
 const LOCALES_WITHOUT_LETTER_GROUPS = [Locale.FA_IR];
 
 describe.each(LANGUAGES)('%s', (name, config) => {
-  it('is its base game with only the locale and the tiles added', () => {
-    const { locale: _locale, name: displayName, tiles, ...rest } = config.toJson();
+  it('is its base game with only the locale, the tiles and the letters without a tile added', () => {
+    const {
+      blankOnlyCharacters: _blankOnlyCharacters,
+      locale: _locale,
+      name: displayName,
+      tiles,
+      ...rest
+    } = config.toJson();
     const { name: baseDisplayName, ...base } = GAMES[BASE_GAMES[name]];
 
     expect(rest).toEqual(base);

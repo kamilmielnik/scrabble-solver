@@ -62,7 +62,7 @@ const CellBase: FunctionComponent<Props> = ({
   const store = useTypedStore();
   const isEmpty = tile.character === EMPTY_CELL;
   const points = config.getTilePoints(tile);
-  const isValid = !cell.hasTile() || config.tiles.some(({ character }) => character === tile.character);
+  const isValid = !cell.hasTile() || config.isTileValid(tile);
 
   const handleFocus: FocusEventHandler<HTMLInputElement> = useCallback(
     (event) => {

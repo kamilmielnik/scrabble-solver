@@ -67,7 +67,7 @@ export const selectCellIsValid = createSelector([selectConfig, selectCell], (con
     return true;
   }
 
-  return config.tiles.some((tile) => tile.character === cell.tile.character);
+  return config.isTileValid(cell.tile);
 });
 
 export const selectTranslations = createSelector(

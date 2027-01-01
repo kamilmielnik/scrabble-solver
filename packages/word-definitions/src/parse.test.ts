@@ -75,6 +75,23 @@ describe('parse', () => {
         expected: 'Edificio.',
       },
       {
+        input: JSON.stringify({
+          articles: [
+            {
+              body: {
+                definitions: [{ elements: [{ content: 'bygning', type_: 'explanation' }], type_: 'definition' }],
+              },
+              lemmas: [{ lemma: 'hus' }],
+            },
+          ],
+          concepts: {},
+          naob: '',
+          word: 'hus',
+        }),
+        locale: Locale.NB_NO,
+        expected: 'bygning',
+      },
+      {
         input: '<section><h2 id="Nederlands"></h2><section><h4></h4><ol><li>Gebouw.</li></ol></section></section>',
         locale: Locale.NL_NL,
         expected: 'Gebouw.',

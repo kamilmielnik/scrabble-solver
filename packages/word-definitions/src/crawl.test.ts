@@ -425,6 +425,111 @@ function getDeMauroPaths(): string[] {
     .map(({ path }) => path);
 }
 
+describe('crawl - Norwegian', () => {
+  const article = {
+    body: { definitions: [{ elements: [{ content: 'bygning', type_: 'explanation' }], type_: 'definition' }] },
+    lemmas: [{ lemma: 'hus' }],
+  };
+  const concepts = { el: { expansion: 'eller' } };
+
+  it('reads the articles of the word and the abbreviations that they use', async () => {
+    serveNorwegian({ articles: { 1: article, 2: article } });
+
+    expect(JSON.parse(await crawl(Locale.NB_NO, 'blåbær'))).toEqual({
+      articles: [article, article],
+      concepts,
+      naob: '',
+      word: 'blåbær',
+    });
+    expect(getRequestedUrls()).toEqual([
+      'ord.uib.no/api/articles?w=bl%C3%A5b%C3%A6r&dict=bm&scope=ei',
+      'ord.uib.no/bm/concepts.json',
+      'ord.uib.no/bm/article/1.json',
+      'ord.uib.no/bm/article/2.json',
+    ]);
+  });
+
+  it('limits the number of articles', async () => {
+    serveNorwegian({ articles: { 1: article, 2: article, 3: article, 4: article, 5: article, 6: article } });
+
+    await crawl(Locale.NB_NO, 'en');
+
+    expect(getRequestedUrls().filter((url) => url.includes('/article/'))).toHaveLength(5);
+  });
+
+  it('leaves out an article that fails', async () => {
+    serveNorwegian({ articles: { 1: new Error('timeout'), 2: article } });
+
+    expect(JSON.parse(await crawl(Locale.NB_NO, 'hus'))).toMatchObject({ articles: [article], naob: '' });
+  });
+
+  it('falls back to NAOB for a word without articles', async () => {
+    serveNorwegian({ naob: 'page' });
+
+    expect(JSON.parse(await crawl(Locale.NB_NO, 'båtseil'))).toEqual({
+      articles: [],
+      concepts: {},
+      naob: 'page',
+      word: 'båtseil',
+    });
+    expect(getRequestedUrls()).toEqual([
+      'ord.uib.no/api/articles?w=b%C3%A5tseil&dict=bm&scope=ei',
+      'naob.no/ordbok/b%C3%A5tseil',
+    ]);
+  });
+
+  it('falls back to NAOB for a word whose articles have no definitions', async () => {
+    serveNorwegian({ articles: { 1: { lemmas: [{ lemma: 'hus' }] } }, naob: 'page' });
+
+    expect(JSON.parse(await crawl(Locale.NB_NO, 'hus'))).toMatchObject({ naob: 'page' });
+  });
+
+  it('keeps what it has when NAOB fails', async () => {
+    serveNorwegian({ naob: new Error('timeout') });
+
+    expect(JSON.parse(await crawl(Locale.NB_NO, 'båtseil'))).toMatchObject({ articles: [], naob: '' });
+  });
+
+  it('rejects when the search for articles fails', async () => {
+    const error = new Error('timeout');
+    request.mockRejectedValue(error);
+
+    expect(await crawl(Locale.NB_NO, 'hus').catch(returnError)).toBe(error);
+  });
+
+  interface NorwegianSources {
+    articles?: Record<number, Error | object>;
+    naob?: Error | string;
+  }
+
+  function serveNorwegian({ articles = {}, naob = '' }: NorwegianSources): void {
+    request.mockImplementation(async (options) => {
+      const { hostname, path } = options as { hostname: string; path: string };
+
+      if (hostname === 'naob.no') {
+        return naob instanceof Error ? Promise.reject(naob) : naob;
+      }
+
+      if (path.startsWith('/api/articles')) {
+        return JSON.stringify({ articles: { bm: Object.keys(articles).map(Number) } });
+      }
+
+      if (path === '/bm/concepts.json') {
+        return JSON.stringify({ concepts });
+      }
+
+      const served = articles[Number(path.match(/\d+/)?.[0])];
+      return served instanceof Error ? Promise.reject(served) : JSON.stringify(served);
+    });
+  }
+
+  function getRequestedUrls(): string[] {
+    return request.mock.calls
+      .map(([options]) => options as { hostname: string; path: string })
+      .map(({ hostname, path }) => `${hostname}${path}`);
+  }
+});
+
 function serveWiktionary(titles: string[], pages: Record<string, Error | string>): void {
   request.mockImplementation((options) => {
     const { path } = options as { path: string };

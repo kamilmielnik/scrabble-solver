@@ -96,7 +96,9 @@ export const useGrid = (rows: Cell[][]): [State, Actions] => {
   const insertValue = useCallback(
     (position: Point, value: string) => {
       const characters = value
-        ? extractCharacters(config, value, { keepDigraphParts: true }).filter((character) => character !== BLANK)
+        ? extractCharacters(config, value, { keepBlankOnlyCharacters: true, keepDigraphParts: true }).filter(
+            (character) => character !== BLANK,
+          )
         : [BLANK];
       const actions: PayloadAction<unknown>[] = [];
       let board = new Board({ rows: rowsRef.current.map((row) => row.map((cell) => cell.clone())) });
@@ -129,8 +131,10 @@ export const useGrid = (rows: Cell[][]): [State, Actions] => {
           return;
         }
 
-        if (config.hasCharacter(character) || character === BLANK || continuesDigraph(options)) {
-          changeCellValue({ x, y }, character, isUnreadBlank(board.rows[y][x], config));
+        const isBlankOnly = config.isBlankOnlyCharacter(character);
+
+        if (config.hasCharacter(character) || character === BLANK || isBlankOnly || continuesDigraph(options)) {
+          changeCellValue({ x, y }, character, isBlankOnly || isUnreadBlank(board.rows[y][x], config));
           moveOn(
             { x, y },
             directionRef.current === 'horizontal'

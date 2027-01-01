@@ -254,6 +254,43 @@ describe('typing', () => {
     expect(readBoard(store, 0, 0)).toBe(' ');
   });
 
+  describe('letters without a tile', () => {
+    const norwegian = { settings: { ...settingsInitialState, locale: Locale.NB_NO } };
+
+    it('puts them on the board as blanks', () => {
+      const { store } = setup(norwegian);
+
+      paste('A1', 'taxi');
+
+      const tiles = store
+        .getState()
+        .board.rows[0].slice(0, 4)
+        .map(({ tile }) => tile.toJson());
+      expect(tiles).toEqual([
+        { character: 't', isBlank: false },
+        { character: 'a', isBlank: false },
+        { character: 'x', isBlank: true },
+        { character: 'i', isBlank: false },
+      ]);
+      expect(getCell('C1').parentElement?.className).not.toContain('invalid');
+    });
+
+    it('replaces them with ordinary tiles', () => {
+      const { store } = setup(norwegian);
+
+      type('A1', 'x');
+      type('A1', 'a');
+
+      expect(store.getState().board.rows[0][0].tile.toJson()).toEqual({ character: 'a', isBlank: false });
+    });
+
+    it('marks them as invalid when they are not blanks', () => {
+      setup({ ...norwegian, board: createBoard({ 0: 'x' }) });
+
+      expect(getCell('A1').parentElement?.className).toContain('invalid');
+    });
+  });
+
   it('clears the cell and moves back when the input is emptied', () => {
     const { store } = setup({ board: createBoard({ 1: 'a' }) });
 

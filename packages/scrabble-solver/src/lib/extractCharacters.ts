@@ -4,6 +4,7 @@ import { type Config, type Locale } from '@scrabble-solver/types';
 import { localeTransliterate } from './localeTransliterate';
 
 interface Options {
+  keepBlankOnlyCharacters?: boolean;
   keepDigraphParts?: boolean;
   upperCaseDigraphsOnly?: boolean;
 }
@@ -23,9 +24,10 @@ export const extractCharacters = (config: Config, value: string, options?: Optio
     }
 
     const character = finalValue[index].toLocaleLowerCase(config.locale);
+    const isBlankOnly = options?.keepBlankOnlyCharacters && config.isBlankOnlyCharacter(character);
     const isDigraphPart = options?.keepDigraphParts && config.isDigraphPart(character);
 
-    if (config.hasCharacter(character) || character === BLANK || isDigraphPart) {
+    if (config.hasCharacter(character) || character === BLANK || isBlankOnly || isDigraphPart) {
       characters.push(character);
     }
 

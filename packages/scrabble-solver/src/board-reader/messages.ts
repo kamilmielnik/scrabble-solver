@@ -1,10 +1,9 @@
-import { type Pixels, type RecognizedCell } from './recognition/types';
+import { type Letters, type Pixels, type RecognizedCell } from './recognition/types';
 
 export interface BoardReaderRequest {
-  /** Uppercase tiles of the language. */
-  alphabet: string[];
   id: number;
   image: Pixels;
+  letters: Letters;
 }
 
 export type BoardReaderResponse =

@@ -85,6 +85,12 @@ describe('createBoard', () => {
     }
   });
 
+  it('puts a letter without a tile on a blank', () => {
+    const board = createBoard(createCells(15, 15, { '7,7': 'Ö' }), getConfig(Game.Scrabble, Locale.NB_NO));
+
+    expect(board.center.tile.toJson()).toEqual({ character: 'ö', isBlank: true });
+  });
+
   it('keeps the letters of used blanks', () => {
     const cells = createCells(15, 15, { '7,7': 'A' });
     cells[7][7].isUsedBlank = true;

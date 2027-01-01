@@ -67,7 +67,7 @@ export class ReferenceSolver {
         continue;
       }
 
-      const alpha = this.alphabet.indexOf(tile.character);
+      const alpha = config.hasCharacter(tile.character) ? this.alphabet.indexOf(tile.character) : -1;
 
       if (alpha !== -1) {
         ++this.rackCounts[alpha];

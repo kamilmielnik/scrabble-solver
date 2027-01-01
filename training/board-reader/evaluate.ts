@@ -48,10 +48,14 @@ for (const file of (readdirSync(IMAGES, { recursive: true }) as string[]).sort()
     const locale = (
       lines.at(-1)?.startsWith(LOCALE_PREFIX) ? lines.pop()?.slice(LOCALE_PREFIX.length) : 'en-US'
     ) as Locale;
-    const alphabet = getConfig(Game.Scrabble, locale).alphabet.map((tile) => tile.toLocaleUpperCase(locale));
+    const { blankOnlyCharacters, tiles } = getConfig(Game.Scrabble, locale);
+    const letters = {
+      blankOnly: blankOnlyCharacters.map((character) => character.toLocaleUpperCase(locale)),
+      tiles: tiles.map(({ character }) => character.toLocaleUpperCase(locale)),
+    };
     const image = await readImage(path.join(IMAGES, file));
     const start = performance.now();
-    const cells = recognizeBoard(networks, image, alphabet);
+    const cells = recognizeBoard(networks, image, letters);
     const time = Math.round(performance.now() - start);
     ++totals.boards;
     console.log(`${file}: ${cells ? compare(cells, lines, locale) : describeMissing(lines)}, ${time} ms`);

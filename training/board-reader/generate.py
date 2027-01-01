@@ -17,7 +17,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 cv2.setNumThreads(1)
 
-LETTERS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ") + list("ĄĆĘŁŃÓŚŹŻÇĞİÖŞÜÄÑ") + ["CH", "LL", "RR", "L·L", "NY", "QU"]
+ACCENTED = list("ĄĆĘŁŃÓŚŹŻÇĞİÖŞÜÄÑÆØÅ")
+LETTERS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ") + ACCENTED + ["CH", "LL", "RR", "L·L", "NY", "QU"]
 CLASSES = ["empty", "blank"] + LETTERS
 C = 40  # canonical cell size in px
 VIEW = 384  # locator input
@@ -182,8 +183,8 @@ def layout(r, rows, cols):
     p[8] = 2
     p[11] = 1.5
     p[19] = 2
-    p[26:43] = 0.45
-    p[43:] = 0.4
+    p[26 : 26 + len(ACCENTED)] = 0.45
+    p[26 + len(ACCENTED) :] = 0.4
     p /= p.sum()
     v = r.choice(len(LETTERS), size=(rows, cols), p=p) + 2
     v[r.random((rows, cols)) < r.choice([0.03, 0.08, 0.2])] = 1

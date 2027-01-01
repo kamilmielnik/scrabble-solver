@@ -19,6 +19,7 @@ const loadTranslationsPerLocale: Record<Locale, () => Promise<Translations>> = {
   [Locale.FA_IR]: async () => (await import('./languages/persian.json')).default,
   [Locale.FR_FR]: async () => (await import('./languages/french.json')).default,
   [Locale.IT_IT]: async () => (await import('./languages/italian.json')).default,
+  [Locale.NB_NO]: async () => (await import('./languages/norwegian.json')).default,
   [Locale.NL_NL]: async () => (await import('./languages/dutch.json')).default,
   [Locale.PL_PL]: async () => (await import('./languages/polish.json')).default,
   [Locale.RO_RO]: async () => (await import('./languages/romanian.json')).default,

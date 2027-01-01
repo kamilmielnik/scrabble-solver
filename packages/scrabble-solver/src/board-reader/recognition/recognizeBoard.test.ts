@@ -9,12 +9,12 @@ import { getNetworks } from '../getNetworks';
 
 import { BLANK_TILE, EMPTY } from './constants';
 import { recognizeBoard } from './recognizeBoard';
-import { type Pixels, type RecognizedCell } from './types';
+import { type Letters, type Pixels, type RecognizedCell } from './types';
 
 /** The networks take a second or two, but several times longer on a busy machine. */
 const TIMEOUT = 30_000;
 
-const ALPHABET = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+const LETTERS: Letters = { blankOnly: [], tiles: Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ') };
 const MODELS = join(import.meta.dir, '../models');
 
 /** The board in `src/test/board.jpg`, see `training/board-reader/render_fixture.py`. */
@@ -50,7 +50,7 @@ describe('recognizeBoard', () => {
   it(
     'reads every tile and blank of a tilted board',
     () => {
-      expect(format(recognizeBoard(networks, photo, ALPHABET))).toEqual(BOARD);
+      expect(format(recognizeBoard(networks, photo, LETTERS))).toEqual(BOARD);
     },
     TIMEOUT,
   );
@@ -60,7 +60,7 @@ describe('recognizeBoard', () => {
     async () => {
       const slowNetworks = await getNetworks({ cells, kernels: new ArrayBuffer(0), locator });
 
-      expect(format(recognizeBoard(slowNetworks, photo, ALPHABET))).toEqual(BOARD);
+      expect(format(recognizeBoard(slowNetworks, photo, LETTERS))).toEqual(BOARD);
     },
     TIMEOUT,
   );
@@ -68,7 +68,7 @@ describe('recognizeBoard', () => {
   it(
     'reads a board turned upside down',
     () => {
-      expect(format(recognizeBoard(networks, turnUpsideDown(photo), ALPHABET))).toEqual(BOARD);
+      expect(format(recognizeBoard(networks, turnUpsideDown(photo), LETTERS))).toEqual(BOARD);
     },
     TIMEOUT,
   );
@@ -76,7 +76,7 @@ describe('recognizeBoard', () => {
   it(
     'reads letters of used blanks, but no blanks in squares with a bonus, from a screenshot of a game',
     () => {
-      expect(format(recognizeBoard(networks, screenshot, ALPHABET))).toEqual(SCREENSHOT_BOARD);
+      expect(format(recognizeBoard(networks, screenshot, LETTERS))).toEqual(SCREENSHOT_BOARD);
     },
     TIMEOUT,
   );
@@ -87,7 +87,7 @@ describe('recognizeBoard', () => {
       // The window ends inside the columns D and M, and the rows 2 and 13.
       const part = crop(screenshot, { height: 420, left: 202, top: 172, width: 320 });
 
-      expect(format(recognizeBoard(networks, part, ALPHABET))).toEqual(
+      expect(format(recognizeBoard(networks, part, LETTERS))).toEqual(
         SCREENSHOT_BOARD.slice(2, 13).map((row) => row.slice(4, 12)),
       );
     },
@@ -95,10 +95,10 @@ describe('recognizeBoard', () => {
   );
 
   it(
-    'reads only letters of the alphabet',
+    'reads letters without a tile only on used blanks',
     () => {
-      const alphabet = ALPHABET.filter((letter) => letter !== 'Q');
-      const values = recognizeBoard(networks, photo, alphabet)
+      const tiles = LETTERS.tiles.filter((letter) => letter !== 'Q');
+      const values = recognizeBoard(networks, photo, { blankOnly: ['Q'], tiles })
         ?.flat()
         .map(({ value }) => value);
 
@@ -108,12 +108,22 @@ describe('recognizeBoard', () => {
     TIMEOUT,
   );
 
+  it(
+    'reads a letter without a tile on a used blank',
+    () => {
+      const tiles = LETTERS.tiles.filter((letter) => letter !== 'N');
+
+      expect(format(recognizeBoard(networks, screenshot, { blankOnly: ['N'], tiles }))).toEqual(SCREENSHOT_BOARD);
+    },
+    TIMEOUT,
+  );
+
   it.each([
     ['a plain image', () => 255],
     ['a gradient', (x: number, y: number) => (x + y) / 4],
     ['a chessboard', (x: number, y: number) => ((Math.floor(x / 50) + Math.floor(y / 50)) % 2) * 255],
   ])('finds no board in %s', (_name, getBrightness) => {
-    expect(recognizeBoard(networks, createImage(400, getBrightness), ALPHABET)).toBeUndefined();
+    expect(recognizeBoard(networks, createImage(400, getBrightness), LETTERS)).toBeUndefined();
   });
 });
 

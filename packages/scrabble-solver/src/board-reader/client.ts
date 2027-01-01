@@ -1,6 +1,6 @@
 import { BoardImageError } from './BoardImageError';
 import { type BoardReaderRequest, type BoardReaderResponse } from './messages';
-import { type Pixels, type RecognizedCell } from './recognition/types';
+import { type Letters, type Pixels, type RecognizedCell } from './recognition/types';
 
 /**
  * Old phones need many seconds, but a worker that never answers (killed under memory pressure) must not leave the UI
@@ -18,7 +18,7 @@ const pending = new Map<number, (response: BoardReaderResponse) => void>();
  */
 export async function recognizeInWorker(
   image: Pixels,
-  alphabet: string[],
+  letters: Letters,
   signal: AbortSignal,
 ): Promise<RecognizedCell[][] | undefined> {
   if (signal.aborted) {
@@ -26,7 +26,7 @@ export async function recognizeInWorker(
   }
 
   signal.addEventListener('abort', discardWorker);
-  const response = await request({ alphabet, id: ++nextId, image });
+  const response = await request({ id: ++nextId, image, letters });
   signal.removeEventListener('abort', discardWorker);
 
   if (response.outcome === 'failed') {

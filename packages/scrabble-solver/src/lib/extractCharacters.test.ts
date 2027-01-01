@@ -99,6 +99,14 @@ describe('digraphs longer than two characters', () => {
     expect(extractCharacters(config, input, { upperCaseDigraphsOnly: true })).toEqual([...expected]);
   });
 
+  it('drops letters without a tile, and keeps them on request', () => {
+    const norwegian = getConfig(Game.Scrabble, Locale.NB_NO);
+
+    expect(extractCharacters(norwegian, 'Quiż')).toEqual(['u', 'i']);
+    expect(extractCharacters(norwegian, 'Quiz', { keepBlankOnlyCharacters: true })).toEqual(['q', 'u', 'i', 'z']);
+    expect(extractCharacters(norwegian, 'fähig', { keepBlankOnlyCharacters: true })).toEqual(Array.from('fähig'));
+  });
+
   it('prefers the longest digraph', () => {
     const tiles = [
       { character: 't', score: 1 },

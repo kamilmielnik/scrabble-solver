@@ -1,3 +1,5 @@
+/* eslint-disable max-lines */
+
 import { BLANK, BONUS_CHARACTER, BONUS_WORD, NO_BONUS } from '@scrabble-solver/constants';
 
 import { type Bingo } from './Bingo';
@@ -45,12 +47,17 @@ export class Config {
     this.pointsMap = getPointsMap(this.config);
   }
 
+  /** Everything that a blank can stand for: all tiles, and the letters without a tile. */
   public get alphabet(): string[] {
     return getAlphabet(this.config);
   }
 
   public get bingo(): Bingo {
     return this.config.bingo;
+  }
+
+  public get blankOnlyCharacters(): readonly string[] {
+    return this.config.blankOnlyCharacters ?? [];
   }
 
   public get blankScore(): number {
@@ -118,8 +125,13 @@ export class Config {
     return tile.isBlank ? this.blankScore : this.getCharacterPoints(tile.character);
   }
 
+  /** Whether there is a tile with the character. Blank-only characters have none. */
   public hasCharacter(character: string): boolean {
     return character in this.pointsMap;
+  }
+
+  public isBlankOnlyCharacter(character: string): boolean {
+    return this.blankOnlyCharacters.includes(character);
   }
 
   public isDigraphPart(character: string): boolean {
@@ -132,6 +144,11 @@ export class Config {
 
   public isDigraphShortcut(key: string): boolean {
     return typeof this.getDigraphByShortcut(key) !== 'undefined';
+  }
+
+  /** Whether the tile can be on the board: a blank can stand for more letters than there are tiles. */
+  public isTileValid(tile: Tile): boolean {
+    return this.hasCharacter(tile.character) || (tile.isBlank && this.isBlankOnlyCharacter(tile.character));
   }
 
   public spellsDigraph(characters: readonly string[]): boolean {
@@ -174,7 +191,7 @@ function getDigraphs(config: ConfigJson): string[] {
 }
 
 function getAlphabet(config: ConfigJson): string[] {
-  return config.tiles.map(({ character }) => character);
+  return [...config.tiles.map(({ character }) => character), ...(config.blankOnlyCharacters ?? [])];
 }
 
 function getPointsMap(config: ConfigJson): Record<string, number> {

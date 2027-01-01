@@ -82,6 +82,7 @@ const WEB_APPLICATION_JSON_LD = JSON.stringify({
     'fa-IR',
     'fr-FR',
     'it-IT',
+    'nb-NO',
     'nl-NL',
     'pl-PL',
     'ro-RO',
@@ -90,7 +91,7 @@ const WEB_APPLICATION_JSON_LD = JSON.stringify({
   featureList: [
     'Finds the highest-scoring words for a given board and rack',
     'Supports Scrabble, Super Scrabble, Scrabble Duel, Letter League, Crossplay, Literaki, Kelimelik, Wyrazy, and Wordfeud',
-    'Dictionaries and word definitions in 11 languages',
+    'Dictionaries and word definitions in 12 languages',
     'Works offline once a dictionary is cached',
     'Free, open source, no ads, no sign-up',
   ],

@@ -14,4 +14,4 @@ export const NO_BONUS = { characterMultiplier: 1, wordMultiplier: 1 };
 
 export const CONSONANTS = 'bcçćdfgğhjklłmnńñpqrsşśtvwxzźż'.split('');
 
-export const VOWELS = 'aąäeęioóöuüyı'.split('');
+export const VOWELS = 'aąåäæeęioóöøuüyı'.split('');

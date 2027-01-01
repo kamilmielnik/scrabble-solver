@@ -20,6 +20,7 @@ const LOCALE_FILE_URLS: Record<Locale, string> = {
   [Locale.FA_IR]: `${REPOSITORY}/refs/heads/master/persian/persian.txt`,
   [Locale.FR_FR]: `${REPOSITORY}/refs/heads/master/french/ods8.txt`,
   [Locale.IT_IT]: `${REPOSITORY}/refs/heads/master/italian/zinga.txt`,
+  [Locale.NB_NO]: `${REPOSITORY}/refs/heads/master/norwegian/nsf2026.txt`,
   [Locale.NL_NL]: `${REPOSITORY}/refs/heads/master/dutch/opentaal.txt`,
   [Locale.PL_PL]: `${REPOSITORY}/refs/heads/master/polish/sjp.txt`,
   [Locale.RO_RO]: `${REPOSITORY}/master/romanian/loc-5.0.txt`,

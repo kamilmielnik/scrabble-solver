@@ -2,6 +2,9 @@ import { Locale } from '@scrabble-solver/types';
 
 const DEFAULT_LOCALE = Locale.EN_US;
 
+// Browsers use "no" for Norwegian too. Nynorsk ("nn") has no word list of its own.
+const LANGUAGE_ALIASES: Partial<Record<string, string>> = { nn: 'nb', no: 'nb' };
+
 const LOCALES = Object.values(Locale);
 
 // The US, its territories and Canada play the North American word list, the rest of the world plays Collins
@@ -36,7 +39,9 @@ function findLocale(tag: string): Locale | undefined {
     return findEnglishLocale(parsedTag.region);
   }
 
-  return LOCALES.find((locale) => getLanguage(locale) === parsedTag.language);
+  const language = LANGUAGE_ALIASES[parsedTag.language] ?? parsedTag.language;
+
+  return LOCALES.find((locale) => getLanguage(locale) === language);
 }
 
 function findEnglishLocale(region: string | undefined): Locale {

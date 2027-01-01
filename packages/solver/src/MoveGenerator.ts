@@ -223,7 +223,7 @@ export class MoveGenerator {
         continue;
       }
 
-      const alphaIndex = alphabet.indexOf(tile.character);
+      const alphaIndex = config.hasCharacter(tile.character) ? alphabet.indexOf(tile.character) : -1;
 
       if (alphaIndex !== -1) {
         if (this.rackCounts[alphaIndex] === 0) {

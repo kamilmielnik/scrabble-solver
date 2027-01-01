@@ -125,7 +125,11 @@ describe('recognizeInWorker', () => {
 });
 
 function recognize(signal = new AbortController().signal) {
-  return recognizeInWorker({ data: new Uint8ClampedArray(4), height: 1, width: 1 }, ['A'], signal);
+  return recognizeInWorker(
+    { data: new Uint8ClampedArray(4), height: 1, width: 1 },
+    { blankOnly: [], tiles: ['A'] },
+    signal,
+  );
 }
 
 function respond(

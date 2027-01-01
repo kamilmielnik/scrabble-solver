@@ -103,6 +103,17 @@ export const LOCALE_FEATURES: Record<Locale, LocaleFeatures> = {
     separator: `${COMMA_LATIN} `,
     vowels: true,
   },
+  [Locale.NB_NO]: {
+    boardImages: true,
+    comma: COMMA_LATIN,
+    consonants: true,
+    direction: 'ltr',
+    label: 'Norsk',
+    locale: Locale.NB_NO,
+    name: 'Norwegian',
+    separator: `${COMMA_LATIN} `,
+    vowels: true,
+  },
   [Locale.NL_NL]: {
     boardImages: true,
     comma: COMMA_LATIN,

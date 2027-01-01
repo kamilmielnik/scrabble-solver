@@ -157,7 +157,7 @@ export function isSamePoint(first: Point, second: Point): boolean {
  * They are still blanks then.
  */
 export function isUnreadBlank({ tile }: Cell, config: Config): boolean {
-  return tile.isBlank && !config.hasCharacter(tile.character);
+  return tile.isBlank && !config.isTileValid(tile);
 }
 
 export function toggleDirection(direction: Direction): Direction {

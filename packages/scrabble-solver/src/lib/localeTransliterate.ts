@@ -15,6 +15,9 @@ const NON_DECOMPOSABLE: Record<string, string> = {
   œ: 'oe',
 };
 
+// "ä", "ö" and "ü" have no tiles, but the word list keeps them ("salongfähig").
+const NORWEGIAN_LETTERS = Array.from('æøåäöüÆØÅÄÖÜ');
+
 const transliteratePerLocale: Record<Locale, (word: string) => string> = {
   [Locale.CA_ES]: transliterateCatalan,
   [Locale.DE_DE]: (word) => word,
@@ -24,6 +27,7 @@ const transliteratePerLocale: Record<Locale, (word: string) => string> = {
   [Locale.FA_IR]: (word) => word,
   [Locale.FR_FR]: (word) => foldDiacritics(word),
   [Locale.IT_IT]: (word) => foldDiacritics(word),
+  [Locale.NB_NO]: (word) => foldDiacritics(word, NORWEGIAN_LETTERS),
   [Locale.NL_NL]: (word) => foldDiacritics(word),
   [Locale.PL_PL]: (word) => word,
   [Locale.RO_RO]: (word) => foldDiacritics(word),

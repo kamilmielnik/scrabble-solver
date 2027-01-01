@@ -13,10 +13,10 @@ self.addEventListener('message', ({ data }: MessageEvent<BoardReaderRequest>) =>
   respond(data);
 });
 
-async function respond({ alphabet, id, image }: BoardReaderRequest): Promise<void> {
+async function respond({ id, image, letters }: BoardReaderRequest): Promise<void> {
   try {
     networks ??= downloadNetworks();
-    const cells = recognizeBoard(await networks, image, alphabet);
+    const cells = recognizeBoard(await networks, image, letters);
     self.postMessage({ cells, id, outcome: 'answered' } satisfies BoardReaderResponse);
   } catch {
     self.postMessage({ id, outcome: 'failed' } satisfies BoardReaderResponse);

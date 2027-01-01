@@ -214,6 +214,18 @@ const DIFFERENTIAL_SCENARIOS: DifferentialScenario[] = [
     width: 6,
   },
   {
+    exercises: ['blanks', 'bingos', 'crossings', 'singles'],
+    games: 16,
+    height: 6,
+    name: 'letters without a tile',
+    overrides: { blankOnlyCharacters: ['q', 'ö'], rackSize: 3 },
+    plies: 8,
+    premiumDensity: 0.25,
+    rackLength: 3,
+    tileScores: MINI_TILES,
+    width: 6,
+  },
+  {
     exercises: ['crossings', 'singles'],
     games: 10,
     height: 5,
@@ -939,6 +951,47 @@ describe('MoveGenerator - digraphs longer than two characters', () => {
     ]);
 
     expect(generate(gaddag, config, board, ['l', 'a'])).toEqual([]);
+  });
+});
+
+describe('MoveGenerator - letters without a tile, with the real Norwegian config', () => {
+  const config = getConfig(Game.Scrabble, Locale.NB_NO);
+  const gaddag = Gaddag.fromArray(['quiz', 'jazz', 'fähig', 'ja', 'taxi']);
+
+  it.each([
+    ['taxi', ['t', 'a', 'i', BLANK_CHARACTER], [2]],
+    ['fähig', ['f', 'h', 'i', 'g', BLANK_CHARACTER], [1]],
+    ['jazz', ['j', 'a', BLANK_CHARACTER, BLANK_CHARACTER], [2, 3]],
+    ['quiz', ['u', 'i', BLANK_CHARACTER, BLANK_CHARACTER], [0, 3]],
+  ])('plays %s with blanks', (word, rack, blanks) => {
+    const results = generate(gaddag, config, createBoard(15, 15), rack).filter((result) => result.word === word);
+
+    expect(results.length).toBeGreaterThan(0);
+
+    for (const { tiles } of results) {
+      expect(tiles.flatMap(({ isBlank }, index) => (isBlank ? [index] : []))).toEqual(blanks);
+    }
+  });
+
+  it('gives no points for them', () => {
+    const [{ points: withBlank }] = generate(gaddag, config, createBoard(15, 15), ['t', 'a', 'i', BLANK_CHARACTER]);
+
+    // t, a and i for a point each, doubled by the center.
+    expect(withBlank).toBe(6);
+  });
+
+  it('needs a blank for each of them, even if the rack holds the letter', () => {
+    expect(toWords(generate(gaddag, config, createBoard(15, 15), ['t', 'a', 'x', 'i']))).toEqual([]);
+    expect(toWords(generate(gaddag, config, createBoard(15, 15), ['j', 'a', 'z', BLANK_CHARACTER]))).not.toContain(
+      'jazz',
+    );
+  });
+
+  it('plays through one on the board', () => {
+    const board = createBoard(15, 15, [[7, 7, 'x', true]]);
+    const results = generate(gaddag, config, board, ['t', 'a', 'i']);
+
+    expect(new Set(toWords(results))).toEqual(new Set(['taxi']));
   });
 });
 
@@ -2946,16 +2999,16 @@ function playGame(scenario: DifferentialScenario, game: number, tally: Tally): v
 }
 
 function createPosition(scenario: DifferentialScenario, random: () => number): { config: Config; gaddag: Gaddag } {
-  const tiles = Object.keys(scenario.tileScores);
+  const letters = [...Object.keys(scenario.tileScores), ...(scenario.overrides.blankOnlyCharacters ?? [])];
   const bonuses = createRandomBonuses(scenario, random);
   const config = scenario.realConfig ?? createConfig(scenario.tileScores, { bonuses, ...scenario.overrides });
-  return { config, gaddag: Gaddag.fromArray(createRandomWords(tiles, 60, random)) };
+  return { config, gaddag: Gaddag.fromArray(createRandomWords(letters, 60, random)) };
 }
 
-function createRandomWords(tiles: string[], count: number, random: () => number): string[] {
+function createRandomWords(letters: string[], count: number, random: () => number): string[] {
   return Array.from({ length: count }, () => {
     const length = 2 + Math.floor(random() * 4);
-    return Array.from({ length }, () => pickFrom(tiles, random)).join('');
+    return Array.from({ length }, () => pickFrom(letters, random)).join('');
   });
 }
 

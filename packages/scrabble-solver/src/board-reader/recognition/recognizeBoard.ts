@@ -2,7 +2,7 @@ import { BLANK_TILE, EMPTY } from './constants';
 import { locateBoard } from './locateBoard';
 import { type NeuralNetwork } from './NeuralNetwork';
 import { readCells } from './readCells';
-import { type Pixels, type RecognizedCell } from './types';
+import { type Letters, type Pixels, type RecognizedCell } from './types';
 
 /**
  * In cells. Boards have at most 0.06, even folded ones, and images without a regular grid at least 0.22.
@@ -20,16 +20,15 @@ export interface Networks {
 
 /**
  * Returns the cells of the board in the image, or nothing if there is no board with tiles.
- * `alphabet` has the uppercase tiles of the language.
  */
-export function recognizeBoard(networks: Networks, image: Pixels, alphabet: string[]): RecognizedCell[][] | undefined {
+export function recognizeBoard(networks: Networks, image: Pixels, letters: Letters): RecognizedCell[][] | undefined {
   const grid = locateBoard(networks.locator, image);
 
   if (grid.error > MAX_GRID_ERROR) {
     return undefined;
   }
 
-  const cells = readCells(networks.cells, image, grid, alphabet);
+  const cells = readCells(networks.cells, image, grid, letters);
   return cells.flat().filter(isLetter).length < MIN_LETTERS ? undefined : cells;
 }
 

@@ -6,6 +6,8 @@ import { type TileConfig } from './TileConfig';
 
 export interface ConfigJson {
   bingo: Bingo;
+  /** Letters of the language that have no tile, so that only a blank can stand for them. */
+  blankOnlyCharacters?: string[];
   blankScore: number;
   blanksCount: number;
   boardHeight: number;

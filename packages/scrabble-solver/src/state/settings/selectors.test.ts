@@ -130,6 +130,14 @@ describe('selectCellIsValid', () => {
     expect(selectCellIsValid(state, new Cell({ tile: new Tile({ character: 'a' }), x: 0, y: 0 }))).toBe(true);
     expect(selectCellIsValid(state, new Cell({ tile: new Tile({ character: 'ą' }), x: 0, y: 0 }))).toBe(false);
   });
+
+  it('accepts a letter without a tile only on a blank', () => {
+    const norwegian = createState({ locale: Locale.NB_NO });
+    const createCell = (isBlank: boolean) => new Cell({ tile: new Tile({ character: 'x', isBlank }), x: 0, y: 0 });
+
+    expect(selectCellIsValid(norwegian, createCell(true))).toBe(true);
+    expect(selectCellIsValid(norwegian, createCell(false))).toBe(false);
+  });
 });
 
 describe('selectTranslations', () => {

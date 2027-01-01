@@ -4,6 +4,7 @@ export * as english from './english';
 export * as german from './german';
 export * as french from './french';
 export * as italian from './italian';
+export * as norwegian from './norwegian';
 export * as persian from './persian';
 export * as polish from './polish';
 export * as romanian from './romanian';

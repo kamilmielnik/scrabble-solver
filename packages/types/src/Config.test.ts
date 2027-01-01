@@ -76,6 +76,18 @@ describe('Config', () => {
       expect(config.alphabet).toEqual(['a', 'ch', 'ñ', 'll', 'rr']);
     });
 
+    it('ends the alphabet with the letters that have no tile', () => {
+      const norwegian = createConfig({ blankOnlyCharacters: ['q'], tiles: [{ character: 'a', score: 1 }] });
+
+      expect(norwegian.alphabet).toEqual(['a', 'q']);
+      expect(norwegian.blankOnlyCharacters).toEqual(['q']);
+      expect(norwegian.tiles.map(({ character }) => character)).toEqual(['a']);
+    });
+
+    it('has no letters without a tile by default', () => {
+      expect(config.blankOnlyCharacters).toEqual([]);
+    });
+
     it('lists only the digraphs', () => {
       expect(config.digraphs).toEqual(['ch', 'll', 'rr']);
     });
@@ -411,6 +423,27 @@ describe('Config', () => {
 
     it('rejects the name of an Object.prototype member such as "constructor"', () => {
       expect(config.hasCharacter('constructor')).toBe(false);
+    });
+  });
+
+  describe('isTileValid', () => {
+    const norwegian = createConfig({ blankOnlyCharacters: ['q'], tiles: [{ character: 'a', score: 1 }] });
+
+    it.each([
+      ['a', false, true],
+      ['a', true, true],
+      ['q', false, false],
+      ['q', true, true],
+      ['ż', false, false],
+      ['ż', true, false],
+    ])('for "%s" with isBlank: %s is %s', (character, isBlank, expected) => {
+      expect(norwegian.isTileValid(new Tile({ character, isBlank }))).toBe(expected);
+    });
+
+    it('does not make a letter without a tile a tile', () => {
+      expect(norwegian.hasCharacter('q')).toBe(false);
+      expect(norwegian.isBlankOnlyCharacter('q')).toBe(true);
+      expect(norwegian.isBlankOnlyCharacter('a')).toBe(false);
     });
   });
 

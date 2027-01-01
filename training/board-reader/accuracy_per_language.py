@@ -16,6 +16,7 @@ T = {
     "English": L,
     "Polish": (L - set("QVX")) | set("ĄĆĘŁŃÓŚŹŻ"),
     "German": L | set("ÄÖÜ"),
+    "Norwegian": (L - set("QXZ")) | set("ÆØÅ"),
     "Turkish": (L - set("QWX")) | set("ÇĞİÖŞÜ"),
     "Spanish": (L - set("KW")) | {"Ñ", "CH", "LL", "RR"},
     "Catalan": (L - set("KQWY")) | {"Ç", "L·L", "NY", "QU"},

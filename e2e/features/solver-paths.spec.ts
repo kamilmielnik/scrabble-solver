@@ -11,6 +11,7 @@ const LOCALES = [
   ['fa-IR', 'باد'],
   ['fr-FR', 'chat'],
   ['it-IT', 'casa'],
+  ['nb-NO', 'hus'],
   ['nl-NL', 'huis'],
   ['pl-PL', 'kot'],
   ['ro-RO', 'casa'],

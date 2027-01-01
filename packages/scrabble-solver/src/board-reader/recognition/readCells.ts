@@ -5,7 +5,7 @@ import { getGridCorners } from './locateBoard';
 import { type NeuralNetwork } from './NeuralNetwork';
 import { sample, shrink } from './sampling';
 import { type Color, getBackgroundColor, getEdgeColor, separateBlanks } from './separateBlanks';
-import { type Corners, type Grid, type Pixels, type RecognizedCell } from './types';
+import { type Corners, type Grid, type Letters, type Pixels, type RecognizedCell } from './types';
 
 const CROP_SIZE = 40;
 /** The network sees a bit more than the cell, because tiles are often not exactly in the middle of it. */
@@ -19,6 +19,8 @@ const MIN_ORIENTATION_GAIN = 1.05;
 interface Reading {
   /** Probability of every class of the network. */
   probabilities: number[];
+  /** What the network returned for every class, also for letters that have no tile. */
+  scores: Float32Array;
   /** The higher, the more certain the network is that the letter is on a used blank. */
   usedBlankScore: number;
 }
@@ -33,22 +35,24 @@ interface Crop extends Reading {
 
 /**
  * Reads every cell of the board, and turns the board the right way up.
- * `alphabet` has uppercase tiles. Other letters are ignored, so that "O" is never read as "Ó" in English.
+ * Other letters than the given ones are ignored, so that "O" is never read as "Ó" in English. Letters without a tile
+ * are considered only on used blanks, so that "O" is not read as "Ö" in Norwegian either.
  */
-export function readCells(network: NeuralNetwork, image: Pixels, grid: Grid, alphabet: string[]): RecognizedCell[][] {
+export function readCells(network: NeuralNetwork, image: Pixels, grid: Grid, letters: Letters): RecognizedCell[][] {
   const { classes } = network;
-  const isAllowed = classes.map((name) => name === EMPTY || name === BLANK_TILE || alphabet.includes(name));
+  const isAllowed = classes.map((name) => name === EMPTY || name === BLANK_TILE || letters.tiles.includes(name));
+  const isAllowedOnUsedBlank = classes.map((name) => letters.tiles.includes(name) || letters.blankOnly.includes(name));
   const read = (pixels: Float32Array): Reading => {
     const scores = network.run(pixels, 3, CROP_SIZE);
-    return { probabilities: getProbabilities(scores, isAllowed), usedBlankScore: scores[classes.length] };
+    return { probabilities: getProbabilities(scores, isAllowed), scores, usedBlankScore: scores[classes.length] };
   };
-  const letters = classes.flatMap((name, index) => (name === EMPTY || name === BLANK_TILE ? [] : [index]));
+  const letterIndices = classes.flatMap((name, index) => (name === EMPTY || name === BLANK_TILE ? [] : [index]));
   const indices = { blankIndex: classes.indexOf(BLANK_TILE), emptyIndex: classes.indexOf(EMPTY) };
 
   let crops = cropCells(image, grid).map(({ pixels, x, y }): Crop => {
     return { ...read(pixels), color: getBackgroundColor(pixels), edgeColor: getEdgeColor(pixels), pixels, x, y };
   });
-  const turns = findOrientation(crops, read, { ...indices, letters });
+  const turns = findOrientation(crops, read, { ...indices, letterIndices });
 
   if (turns > 0) {
     crops = crops.map((crop) => ({ ...crop, ...read(turn(crop.pixels, turns)) }));
@@ -61,11 +65,13 @@ export function readCells(network: NeuralNetwork, image: Pixels, grid: Grid, alp
   const cells: RecognizedCell[][] = Array.from({ length: rows }, () => []);
 
   for (const crop of crops) {
-    const { probabilities, x, y } = crop;
+    const { x, y } = crop;
+    const isUsedBlank = usedBlanks.has(crop);
+    const probabilities = isUsedBlank ? getProbabilities(crop.scores, isAllowedOnUsedBlank) : crop.probabilities;
     const confidence = Math.max(...probabilities);
     const [turnedX, turnedY] = turnPosition(x, y, grid, turns);
     const value = classes[probabilities.indexOf(confidence)];
-    cells[turnedY][turnedX] = { confidence, isUsedBlank: usedBlanks.has(crop), value };
+    cells[turnedY][turnedX] = { confidence, isUsedBlank, value };
   }
 
   return cells;
@@ -94,7 +100,7 @@ function cropCells(image: Pixels, { columns, corners, rows }: Grid) {
 function findOrientation(
   crops: Crop[],
   read: (pixels: Float32Array) => Reading,
-  { emptyIndex, letters }: { emptyIndex: number; letters: number[] },
+  { emptyIndex, letterIndices }: { emptyIndex: number; letterIndices: number[] },
 ): number {
   const tiles = crops.filter(({ probabilities }) => probabilities[emptyIndex] < 0.97);
   const step = Math.ceil(tiles.length / MAX_ORIENTATION_CELLS);
@@ -103,7 +109,7 @@ function findOrientation(
   const scores = [0, 1, 2, 3].map((turns) => {
     return sampledTiles.reduce((sum, { pixels, probabilities }) => {
       const turned = turns === 0 ? probabilities : read(turn(pixels, turns)).probabilities;
-      return sum + Math.max(...letters.map((index) => turned[index])) ** 2;
+      return sum + Math.max(...letterIndices.map((index) => turned[index])) ** 2;
     }, 0);
   });
 

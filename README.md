@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    Available at <a href="https://scrabble-solver.org">https://scrabble-solver.org</a> in 11 languages
+    Available at <a href="https://scrabble-solver.org">https://scrabble-solver.org</a> in 12 languages
   </p>
 
   <p>
@@ -29,6 +29,7 @@
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagFr.svg" alt="Flag of France" title="French" />
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagDe.svg" alt="Flag of Germany" title="German" />
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagIt.svg" alt="Flag of Italy" title="Italian" />
+    <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagNo.svg" alt="Flag of Norway" title="Norwegian" />
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagFa.svg" alt="Flag of Iran" title="Persian" />
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagPl.svg" alt="Flag of Poland" title="Polish" />
     <img height="20" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagRo.svg" alt="Flag of Romania" title="Romanian" />
@@ -86,6 +87,7 @@ Some of the word lists below are sourced from the companion repository [kamilmie
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagFr.svg" alt="" /> French   | [💾](https://raw.githubusercontent.com/Thecoolsim/French-Scrabble-ODS8/main/French%20ODS%20dictionary.txt) [ODS8](https://github.com/Thecoolsim/French-Scrabble-ODS8)                                   | [Wiktionnaire](https://fr.wiktionary.org/)           | schizothymiques (1566)                                                                                       |
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagDe.svg" alt="" /> German   | [💾](https://raw.githubusercontent.com/hippler/german-wordlist/master/words.txt) [hippler/german-wordlist](https://github.com/hippler/german-wordlist)                                                  | [DWDS](https://www.dwds.de)                          | polytoxikomanem (1512)                                                                                       |
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagIt.svg" alt="" /> Italian | [💾](https://raw.githubusercontent.com/kamilmielnik/scrabble-dictionaries/refs/heads/master/italian/zinga.txt) [ZINGA](https://github.com/scrabblewords/scrabblewords) | [Wikizionario](https://it.wiktionary.org/), [De Mauro](https://dizionario.internazionale.it/) | zigzagherebbero (1971) |
+| <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagNo.svg" alt="" /> Norwegian (Bokmål) | [💾](https://raw.githubusercontent.com/kamilmielnik/scrabble-dictionaries/refs/heads/master/norwegian/nsf2026.txt) [NSF-ordlista 2026](https://www2.scrabbleforbundet.no/?p=5578) | [Bokmålsordboka](https://ordbokene.no/), [NAOB](https://naob.no/) | hullbåndpuncher (1458) |
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagFa.svg" alt="" /> Persian  | [💾](https://raw.githubusercontent.com/MansourM/persian-to-persian-dictionary/main/moein/words.txt) [MansourM/persian-to-persian-dictionary](https://github.com/MansourM/persian-to-persian-dictionary) | [واژه یاب](https://vajehyab.com)                     | ‏(756) اگزیستانسیالیست                                                                                       |
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagPl.svg" alt="" /> Polish   | [💾](https://sjp.pl/slownik/growy/) [SJP.PL](https://sjp.pl/slownik/dp.phtml)                                                                                                                           | [SJP.PL](https://sjp.pl)                             | współposiądźmyż (1512)                                                                                       |
 | <img height="12" src="https://raw.githubusercontent.com/kamilmielnik/scrabble-solver/master/packages/scrabble-solver/src/icons/FlagRo.svg" alt="" /> Romanian | [💾](https://dexonline.ro/static/download/scrabble/loc-flexiuni-5.0.zip) [LOC 5](https://dexonline.ro/scrabble)                                                                                         | [dexonline](https://dexonline.ro/)                   | luxemburghezele (1944)                                                                                       |
@@ -191,6 +193,7 @@ bun run --filter @scrabble-solver/word-lists build
 6. Add locale configuration in [packages/scrabble-solver/src/i18n/constants.ts](https://github.com/kamilmielnik/scrabble-solver/blob/master/packages/scrabble-solver/src/i18n/constants.ts)
 7. Update locale-detecting code in [packages/scrabble-solver/src/state/settings/lib.ts](https://github.com/kamilmielnik/scrabble-solver/blob/master/packages/scrabble-solver/src/state/settings/lib.ts)
 8. Add game configs for the new locale in [packages/configs/src/languages](https://github.com/kamilmielnik/scrabble-solver/blob/master/packages/configs/src/languages)
+   - List the letters of the word list that have no tile in `blankOnlyCharacters`, so that blanks can stand for them
 9. Add an export for these locale configs in [packages/configs/src/languages/index.ts](https://github.com/kamilmielnik/scrabble-solver/blob/master/packages/configs/src/languages/index.ts)
 10. Add a translation file in [packages/scrabble-solver/src/i18n/languages](https://github.com/kamilmielnik/scrabble-solver/tree/master/packages/scrabble-solver/src/i18n/languages) and fill it with translations
     - Copy any existing file, e.g. `english.json` and modify it

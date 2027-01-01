@@ -19,8 +19,11 @@ interface Result {
  */
 export async function readBoard(image: Blob, config: Config, signal: AbortSignal): Promise<Result> {
   const pixels = await readImage(image);
-  const alphabet = config.alphabet.map((character) => character.toLocaleUpperCase(config.locale));
-  const cells = await recognizeInWorker(pixels, alphabet, signal);
+  const letters = {
+    blankOnly: config.blankOnlyCharacters.map((character) => character.toLocaleUpperCase(config.locale)),
+    tiles: config.tiles.map(({ character }) => character.toLocaleUpperCase(config.locale)),
+  };
+  const cells = await recognizeInWorker(pixels, letters, signal);
 
   if (!cells) {
     throw new BoardImageError('not-found');
