@@ -235,6 +235,26 @@ test.describe('Solver paths', () => {
       expect(await Lib.isDictionaryCached(secondTab)).toBe(true);
     });
 
+    test('converts a dictionary cached by a previous app version once, and solves with it', async ({
+      context,
+      page,
+    }) => {
+      await Lib.visitIndex(page);
+      await page.keyboard.press('Shift');
+      await Lib.waitForCachedDictionary(page);
+      const convertedLength = await page.evaluate(readCachedDictionaryLength);
+      await page.evaluate(cacheLegacyDictionary);
+      expect(await page.evaluate(readCachedDictionaryLength)).toBeLessThan(convertedLength);
+
+      const secondTab = await context.newPage();
+      const solveRequests = Lib.trackRequests(secondTab, '/api/solve');
+      await solveQi(secondTab);
+
+      await Lib.assertResult(secondTab, 0, 'qi', 11);
+      expect(solveRequests).toEqual([]);
+      await expect.poll(() => secondTab.evaluate(readCachedDictionaryLength)).toBe(convertedLength);
+    });
+
     test('replaces a dictionary it cannot read, and solves through the server meanwhile', async ({ context, page }) => {
       await Lib.visitIndex(page);
       await page.keyboard.press('Shift');
@@ -326,6 +346,15 @@ async function isRevalidationTimeSaved(): Promise<boolean> {
   const cache = await caches.open('dictionary-revalidated-at');
 
   return typeof (await cache.match('/api/dictionary/en-US')) !== 'undefined';
+}
+
+/** In the format that the server sends in full, and with no version in the request, like app versions up to 2.19.3. */
+async function cacheLegacyDictionary(): Promise<void> {
+  const url = '/api/dictionary/en-US';
+  const cache = await caches.open('dictionary-api-cache');
+  const etag = (await cache.match(url))?.headers.get('etag') ?? '';
+  const body = await (await fetch(url)).arrayBuffer();
+  await cache.put(url, new Response(body, { headers: { etag } }));
 }
 
 async function readCachedDictionaryLength(): Promise<number> {

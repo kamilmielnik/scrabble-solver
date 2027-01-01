@@ -23,13 +23,6 @@ describe('loadGaddag', () => {
     expect(WORDS.every((word) => gaddag.has(word))).toBe(true);
   });
 
-  it('reads the output of Gaddag.serialize, which is what app versions before January 2027 cached', () => {
-    const gaddag = loadGaddag(Gaddag.fromArray(WORDS).serialize());
-
-    expect(getWasmTraversal(gaddag)).toBeDefined();
-    expect(WORDS.every((word) => gaddag.has(word))).toBe(true);
-  });
-
   it('reads a dictionary that takes more memory than the module starts with', () => {
     const words = Array.from({ length: 60_000 }, (_, index) =>
       (index * 7919 + 26 ** 4).toString(26).replace(/\d/g, (digit) => 'qrstuvwxyz'[Number(digit)]),

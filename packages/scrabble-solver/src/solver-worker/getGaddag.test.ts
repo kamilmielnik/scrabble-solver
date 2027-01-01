@@ -3,15 +3,19 @@ import { packGaddag } from '@scrabble-solver/solver';
 import { Locale } from '@scrabble-solver/types';
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 
+import { convertLegacyDictionary } from './dictionaries/legacyDictionary';
 import { readVersion } from './dictionaries/readVersion';
 import type * as getGaddagModule from './getGaddag';
 
 let dictionary: Response | undefined;
 let version: string | undefined;
 let readsCount = 0;
+let replace = () => Promise.resolve();
+const replacedLocales: Locale[] = [];
 const deletedLocales: Locale[] = [];
 
 await mock.module('./dictionaries', () => ({
+  convertLegacyDictionary,
   deleteDictionary: (locale: Locale) => {
     deletedLocales.push(locale);
     return Promise.resolve();
@@ -22,11 +26,17 @@ await mock.module('./dictionaries', () => ({
   },
   getDictionaryVersion: () => Promise.resolve(version),
   readVersion,
+  replaceLegacyDictionary: (locale: Locale) => {
+    replacedLocales.push(locale);
+    return replace();
+  },
 }));
 
 beforeEach(() => {
   version = undefined;
   readsCount = 0;
+  replace = () => Promise.resolve();
+  replacedLocales.length = 0;
 });
 
 const { getGaddag }: typeof getGaddagModule = await import('./getGaddag');
@@ -43,14 +53,25 @@ describe('getGaddag', () => {
 
     expect(gaddag?.has('scrabble')).toBe(true);
     expect(gaddag?.has('trie')).toBe(false);
+    expect(replacedLocales).toEqual([]);
   });
 
-  it('reads a dictionary cached before January 2027, so that it does not have to be downloaded again', async () => {
+  it('reads a dictionary in the format of previous app versions, and replaces it with the converted one', async () => {
     dictionary = new Response(new Uint8Array(Gaddag.fromArray(['scrabble']).serialize()));
     const gaddag = await getGaddag(Locale.NB_NO);
 
     expect(gaddag?.has('scrabble')).toBe(true);
     expect(deletedLocales).not.toContain(Locale.NB_NO);
+    expect(replacedLocales).toEqual([Locale.NB_NO]);
+  });
+
+  it('reads a dictionary in the format of previous app versions even when it cannot be replaced', async () => {
+    dictionary = new Response(new Uint8Array(Gaddag.fromArray(['scrabble']).serialize()));
+    replace = () => Promise.reject(new Error('Quota exceeded'));
+    const gaddag = await getGaddag(Locale.NL_NL);
+
+    expect(gaddag?.has('scrabble')).toBe(true);
+    expect(deletedLocales).not.toContain(Locale.NL_NL);
   });
 
   it('deletes a dictionary cached by an app version with an incompatible format', async () => {

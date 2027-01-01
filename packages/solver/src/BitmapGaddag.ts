@@ -132,7 +132,7 @@ export class BitmapGaddag {
   }
 }
 
-export function isBitmapGaddag(bytes: Uint8Array): boolean {
+function isBitmapGaddag(bytes: Uint8Array): boolean {
   return (
     bytes.byteLength >= 4 * HEADER_LENGTH &&
     new DataView(bytes.buffer, bytes.byteOffset).getInt32(0, true) === BITMAP_MAGIC

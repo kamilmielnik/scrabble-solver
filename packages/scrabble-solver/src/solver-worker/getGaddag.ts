@@ -1,7 +1,14 @@
 import { type Dictionary, loadGaddag } from '@scrabble-solver/solver';
 import { type Locale } from '@scrabble-solver/types';
 
-import { deleteDictionary, getDictionary, getDictionaryVersion, readVersion } from './dictionaries';
+import {
+  convertLegacyDictionary,
+  deleteDictionary,
+  getDictionary,
+  getDictionaryVersion,
+  readVersion,
+  replaceLegacyDictionary,
+} from './dictionaries';
 
 interface DeserializedDictionary {
   gaddag: Dictionary;
@@ -40,7 +47,7 @@ export async function getGaddag(locale: Locale): Promise<Dictionary | undefined>
   }
 
   try {
-    const gaddag = loadGaddag(new Uint8Array(await response.arrayBuffer()));
+    const gaddag = await loadDictionary(locale, response);
 
     if (typeof version !== 'undefined') {
       deserializedDictionaries[locale] = { gaddag, version };
@@ -52,4 +59,17 @@ export async function getGaddag(locale: Locale): Promise<Dictionary | undefined>
     await deleteDictionary(locale);
     return undefined;
   }
+}
+
+async function loadDictionary(locale: Locale, response: Response): Promise<Dictionary> {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const converted = convertLegacyDictionary(bytes);
+  const gaddag = loadGaddag(converted ?? bytes);
+
+  if (converted) {
+    // Nobody waits for it, and when it fails, the next visit converts the dictionary again.
+    replaceLegacyDictionary(locale, converted, response).catch(() => undefined);
+  }
+
+  return gaddag;
 }

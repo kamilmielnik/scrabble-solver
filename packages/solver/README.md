@@ -9,8 +9,7 @@ The brains of Scrabble Solver.
 `loadGaddag` reads a dictionary into the memory of a WebAssembly instance, which makes `solve` and `solvePacked` faster
 with it. Platforms without WebAssembly use the TypeScript solver, with the same results.
 
-It takes the output of `packGaddag`, a format made for solving. The output of `Gaddag.serialize` works too, but it gets
-packed on every load.
+It takes the output of `packGaddag`, a format made for solving.
 
 ```ts
 const gaddag = loadGaddag(packGaddag(Gaddag.fromArray(words)));
