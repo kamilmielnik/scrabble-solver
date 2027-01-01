@@ -212,7 +212,9 @@ test.describe('Solver paths', () => {
       await page.keyboard.press('Shift');
       await Lib.waitForCachedDictionary(page);
 
-      expect(await page.evaluate(readCachedDictionaryLength)).toBe((await plainDictionary.body()).byteLength);
+      // It is stored in a format of its own, which is larger than the one of the server.
+      const { byteLength } = await plainDictionary.body();
+      expect(await page.evaluate(readCachedDictionaryLength)).toBeGreaterThan(byteLength);
     });
 
     test('revalidates with the stored ETag and keeps the body on a 304', async ({ context, page }) => {

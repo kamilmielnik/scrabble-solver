@@ -17,9 +17,10 @@ const LETTERS: usize = 64;
 const TILES: usize = 128;
 const MAX_LINE_LENGTH: usize = 32;
 
-const LAST_ARC_FLAG: i32 = 128;
-const LETTER_MASK: i32 = 63;
-const SEPARATOR: i32 = 0;
+/** The separator is letter 0, so its arc is always the first one of a state. */
+const SEPARATOR_BIT: u64 = 1;
+/** Letters of a state take 8 bytes, and then come targets of their arcs, 4 bytes each. */
+const TARGETS: usize = 8;
 const BLANK_FLAG: u8 = 128;
 const NO_TILE: u8 = 255;
 
@@ -85,11 +86,10 @@ export const STARTS_DIGRAPH: usize = LED_TILES_STARTS + 2 * (LETTERS + 1);
 export const DIGRAPH_SPELLINGS: usize = STARTS_DIGRAPH + TILES;
 export const DIGRAPH_SPELLINGS_SIZE: usize = 1024;
 
-/** Where the serialized dictionary starts. */
+/** Where the dictionary starts, in the format of `src/BitmapGaddag.ts`. */
 export const DICTIONARY: usize = (DIGRAPH_SPELLINGS + DIGRAPH_SPELLINGS_SIZE + 7) & ~7;
 
-let arcLabels: usize = 0;
-let arcTargets: usize = 0;
+let states: usize = 0;
 let rootRef: i32 = 0;
 
 let blanksLeft: i32 = 0;
@@ -115,9 +115,8 @@ let movesCount: i32 = 0;
 /** Reads the moves found since the last call. */
 declare function flush(count: i32): void;
 
-export function setDictionary(labels: usize, targets: usize, root: i32): void {
-  arcLabels = labels;
-  arcTargets = targets;
+export function setDictionary(addressOfStates: usize, root: i32): void {
+  states = addressOfStates;
   rootRef = root;
 }
 
@@ -189,19 +188,19 @@ function generateLeft(position: i32, ref: i32): void {
     return;
   }
 
-  const firstArc = ref >>> 1;
-
-  if (firstArc == 0) {
+  if (!hasArcs(ref)) {
     return;
   }
 
-  if ((load<u8>(arcLabels + firstArc) & LETTER_MASK) == SEPARATOR) {
+  const state = stateOf(ref);
+
+  if ((load<u64>(state) & SEPARATOR_BIT) != 0) {
     leftMost = position + 1;
-    generateRight(anchorPosition + 1, load<i32>(arcTargets + ((<usize>firstArc) << 2)));
+    generateRight(anchorPosition + 1, load<i32>(state + TARGETS));
   }
 
   if (position >= 0 && (position == anchorPosition || anchorPosition - position <= limit)) {
-    placeAt(position, firstArc, true);
+    placeAt(position, state, true);
   }
 }
 
@@ -221,43 +220,34 @@ function generateRight(position: i32, ref: i32): void {
     return;
   }
 
-  if (ref >>> 1 != 0) {
-    placeAt(position, ref >>> 1, false);
+  if (hasArcs(ref)) {
+    placeAt(position, stateOf(ref), false);
   }
 }
 
-function placeAt(position: i32, firstArc: i32, leftward: bool): void {
+function placeAt(position: i32, state: usize, leftward: bool): void {
   if (placedCount >= rackTotal) {
     return;
   }
 
   const hasBlank = blanksLeft > 0;
   const cellLetters = HAS_DIGRAPHS && !leftward ? RIGHT_CELL_LETTERS : CELL_LETTERS;
-  const allowed =
-    load<u64>(cellLetters + ((<usize>(lineBase + position)) << 3)) & (hasBlank ? u64.MAX_VALUE : rackLetters);
+  const letters = load<u64>(state);
+  let allowed =
+    letters & load<u64>(cellLetters + ((<usize>(lineBase + position)) << 3)) & (hasBlank ? u64.MAX_VALUE : rackLetters);
 
-  if (allowed == 0) {
-    return;
-  }
+  while (allowed != 0) {
+    const letter = <i32>ctz(allowed);
+    const bit = allowed & (0 - allowed);
+    const nextRef = loadTarget(state, letters, bit);
 
-  for (let arc = <usize>firstArc; ; ++arc) {
-    const label = <i32>load<u8>(arcLabels + arc);
-    const letter = label & LETTER_MASK;
-    const bit = (<u64>1) << letter;
-
-    if ((allowed & bit) != 0) {
-      const nextRef = load<i32>(arcTargets + (arc << 2));
-
-      if (HAS_DIGRAPHS) {
-        placeTilesLedBy(letter, position, nextRef, leftward, hasBlank);
-      } else {
-        placeTile(letter, bit, position, nextRef, leftward, hasBlank);
-      }
+    if (HAS_DIGRAPHS) {
+      placeTilesLedBy(letter, position, nextRef, leftward, hasBlank);
+    } else {
+      placeTile(letter, bit, position, nextRef, leftward, hasBlank);
     }
 
-    if (label >= LAST_ARC_FLAG) {
-      return;
-    }
+    allowed ^= bit;
   }
 }
 
@@ -471,19 +461,30 @@ function lettersOf(tile: i32, leftward: bool): usize {
   return TILE_LETTERS + ((leftward ? 0 : TILES) + tile) * MAX_TILE_LETTERS;
 }
 
-/** Labels of last arcs are above every letter, so the scan also stops at the end of the state. */
+/** Letter 64 is in no word. Shifts only use the lowest 6 bits of it, so it would pass for the separator. */
 function getArc(ref: i32, letter: i32): i32 {
-  let arc = <usize>(ref >>> 1);
-
-  if (arc == 0) {
+  if (!hasArcs(ref) || letter == 64) {
     return 0;
   }
 
-  while (<i32>load<u8>(arcLabels + arc) < letter) {
-    ++arc;
-  }
+  const state = stateOf(ref);
+  const letters = load<u64>(state);
+  const bit = (<u64>1) << letter;
+  return (letters & bit) != 0 ? loadTarget(state, letters, bit) : 0;
+}
 
-  return (load<u8>(arcLabels + arc) & LETTER_MASK) == letter ? load<i32>(arcTargets + (arc << 2)) : 0;
+/** Targets are in the order of letters, so this skips as many as there are lower letters. */
+function loadTarget(state: usize, letters: u64, bit: u64): i32 {
+  return load<i32>(state + TARGETS + ((<usize>popcnt(letters & (bit - 1))) << 2));
+}
+
+function hasArcs(ref: i32): bool {
+  return ref >>> 1 != 0;
+}
+
+/** The address of a state that has arcs. */
+function stateOf(ref: i32): usize {
+  return states + ((<usize>(ref >>> 1)) << 2);
 }
 
 function isOpen(position: i32): bool {

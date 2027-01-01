@@ -1,5 +1,5 @@
 /* eslint-disable max-depth, max-lines, max-statements, no-bitwise */
-import { type Gaddag, LAST_ARC_FLAG, LETTER_MASK, SEPARATOR } from '@kamilmielnik/gaddag';
+import { LAST_ARC_FLAG, LETTER_MASK, SEPARATOR } from '@kamilmielnik/gaddag';
 import { BONUS_CHARACTER, BONUS_WORD } from '@scrabble-solver/constants';
 import {
   type Board,
@@ -12,8 +12,9 @@ import {
   NO_TILE,
 } from '@scrabble-solver/types';
 
+import { BitmapGaddag } from './BitmapGaddag';
 import { getDigraphSpellings } from './getDigraphSpellings';
-import { getWasmTraversal } from './loadGaddag';
+import { type Dictionary, getWasmTraversal } from './loadGaddag';
 import { encodeSpan, MoveBuffer } from './MoveBuffer';
 import { type WasmTables, type WasmTraversal, MAX_WASM_TILES } from './WasmTraversal';
 
@@ -21,6 +22,8 @@ const MAX_ALPHABET_SIZE = 64;
 
 // The spans of words pack (direction, line, start, end) into 16 bits.
 const MAX_BOARD_DIMENSION = 32;
+
+const NO_LABELS = new Uint8Array(0);
 
 const NO_LETTERS = new Int32Array(0);
 
@@ -33,7 +36,7 @@ interface DigraphWindow {
 }
 
 /**
- * Anchor-based move generation over a {@link Gaddag} (Gordon, 1994).
+ * Anchor-based move generation over a GADDAG (Gordon, 1994).
  *
  * For every anchor (an empty cell adjacent to a tile, or the board center when
  * the board is empty) the generator extends leftwards from the anchor through
@@ -49,7 +52,10 @@ interface DigraphWindow {
  * on. Change both together.
  */
 export class MoveGenerator {
-  private readonly gaddag: Gaddag;
+  private readonly gaddag: Dictionary;
+  /** Arcs of the dictionary. Empty with WebAssembly, which reads its own copy. */
+  private readonly arcLabels: Uint8Array;
+  private readonly arcTargets: Int32Array;
   private readonly config: Config;
 
   private readonly width: number;
@@ -151,7 +157,7 @@ export class MoveGenerator {
   private readonly wasmCharacters: string[];
   private readonly digraphSpellings: number[][];
 
-  constructor(gaddag: Gaddag, config: Config, board: Board, tiles: Tile[]) {
+  constructor(gaddag: Dictionary, config: Config, board: Board, tiles: Tile[]) {
     this.gaddag = gaddag;
     this.config = config;
     this.width = board.columnsCount;
@@ -367,6 +373,16 @@ export class MoveGenerator {
     }
 
     this.wasmTraversal = wasmTraversal && this.fitsInWasm(wasmTraversal.tables) ? wasmTraversal : undefined;
+
+    if (this.wasmTraversal) {
+      this.arcLabels = NO_LABELS;
+      this.arcTargets = NO_LETTERS;
+    } else {
+      const arcs = gaddag instanceof BitmapGaddag ? gaddag.toGaddag() : gaddag;
+      this.gaddag = arcs;
+      this.arcLabels = arcs.arcLabels;
+      this.arcTargets = arcs.arcTargets;
+    }
   }
 
   public run(): PackedResults {
@@ -797,7 +813,7 @@ export class MoveGenerator {
   }
 
   private generateLeft(position: number, ref: number): void {
-    const { gaddag, lineBase } = this;
+    const { lineBase } = this;
     const inBounds = position >= 0;
     const passIndex = lineBase + position;
 
@@ -818,9 +834,9 @@ export class MoveGenerator {
     // The separator is letter 0, so its arc can only be the first one of the state.
     const firstArc = ref >>> 1;
 
-    if (firstArc !== 0 && (gaddag.arcLabels[firstArc] & LETTER_MASK) === SEPARATOR) {
+    if (firstArc !== 0 && (this.arcLabels[firstArc] & LETTER_MASK) === SEPARATOR) {
       this.leftMost = position + 1;
-      this.generateRight(this.anchorPos + 1, gaddag.arcTargets[firstArc]);
+      this.generateRight(this.anchorPos + 1, this.arcTargets[firstArc]);
     }
 
     if (!inBounds || (position !== this.anchorPos && this.anchorPos - position > this.limit)) {
@@ -881,9 +897,8 @@ export class MoveGenerator {
       return;
     }
 
-    const { gaddag } = this;
-    const labels = gaddag.arcLabels;
-    const targets = gaddag.arcTargets;
+    const labels = this.arcLabels;
+    const targets = this.arcTargets;
     const alphaStart = leftward ? this.leftAlphaStart : this.rightAlphaStart;
     const alphaList = leftward ? this.leftAlphaList : this.rightAlphaList;
     const alphaTail = leftward ? this.alphaTailLeft : this.alphaTailRight;

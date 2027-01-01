@@ -1,6 +1,5 @@
 /* eslint-disable max-lines */
-import { Gaddag } from '@kamilmielnik/gaddag';
-
+import { BitmapGaddag } from './BitmapGaddag';
 import { MoveBuffer } from './MoveBuffer';
 import { DIGRAPH_TRAVERSAL_WASM, TRAVERSAL_WASM } from './traversalWasm';
 
@@ -46,7 +45,7 @@ type Size = 'DIGRAPH_SPELLINGS_SIZE' | 'MAX_TILE_LETTERS' | 'MOVES_CAPACITY';
 interface TraversalExports extends Record<Address | Size, WebAssembly.Global> {
   memory: WebAssembly.Memory;
   runPass: (isVertical: boolean, lineLength: number, linesCount: number, isBoardEmpty: boolean) => void;
-  setDictionary: (arcLabels: number, arcTargets: number, rootRef: number) => void;
+  setDictionary: (states: number, rootRef: number) => void;
   // eslint-disable-next-line max-params
   start: (
     blanksCount: number,
@@ -117,7 +116,7 @@ interface Pass {
  */
 export class WasmTraversal {
   /** Reads the dictionary from the memory of this traversal, so there is only one copy of it. */
-  public readonly gaddag: Gaddag;
+  public readonly gaddag: BitmapGaddag;
 
   public readonly tables: WasmTables;
 
@@ -136,19 +135,20 @@ export class WasmTraversal {
 
   private readonly moveTiles: Uint8Array;
 
-  constructor(serializedGaddag: Uint8Array) {
+  /** Takes the output of `packGaddag`. */
+  constructor(packedGaddag: Uint8Array) {
     this.traversal = this.instantiate(TRAVERSAL_WASM);
     this.currentTraversal = this.traversal;
 
     // Growing replaces the buffer, so every view of it has to come later.
     const { memory } = this.traversal;
     const dictionary = this.addressOf('DICTIONARY');
-    const missingBytes = dictionary + serializedGaddag.length - memory.buffer.byteLength;
+    const missingBytes = dictionary + packedGaddag.length - memory.buffer.byteLength;
     memory.grow(Math.max(0, Math.ceil(missingBytes / PAGE_BYTES)));
 
-    const bytes = new Uint8Array(memory.buffer, dictionary, serializedGaddag.length);
-    bytes.set(serializedGaddag);
-    this.gaddag = Gaddag.deserialize(bytes);
+    const bytes = new Uint8Array(memory.buffer, dictionary, packedGaddag.length);
+    bytes.set(packedGaddag);
+    this.gaddag = new BitmapGaddag(bytes);
     this.setDictionary(this.traversal);
 
     this.tables = this.createTables();
@@ -199,8 +199,8 @@ export class WasmTraversal {
   }
 
   private setDictionary(traversal: TraversalExports): void {
-    const { arcLabels, arcTargets, rootRef } = this.gaddag;
-    traversal.setDictionary(arcLabels.byteOffset, arcTargets.byteOffset, rootRef);
+    const { rootRef, states } = this.gaddag;
+    traversal.setDictionary(states.byteOffset, rootRef);
   }
 
   private createTables(): WasmTables {

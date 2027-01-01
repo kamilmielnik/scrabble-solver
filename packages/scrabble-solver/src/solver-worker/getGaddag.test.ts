@@ -1,4 +1,5 @@
 import { Gaddag } from '@kamilmielnik/gaddag';
+import { packGaddag } from '@scrabble-solver/solver';
 import { Locale } from '@scrabble-solver/types';
 import { describe, expect, it, mock } from 'bun:test';
 
@@ -31,6 +32,14 @@ describe('getGaddag', () => {
     expect(gaddag?.has('trie')).toBe(false);
   });
 
+  it('reads a dictionary cached before January 2027, so that it does not have to be downloaded again', async () => {
+    dictionary = new Response(new Uint8Array(Gaddag.fromArray(['scrabble']).serialize()));
+    const gaddag = await getGaddag(Locale.NB_NO);
+
+    expect(gaddag?.has('scrabble')).toBe(true);
+    expect(deletedLocales).not.toContain(Locale.NB_NO);
+  });
+
   it('deletes a dictionary cached by an app version with an incompatible format', async () => {
     dictionary = new Response('serialized trie from a previous app version');
 
@@ -39,7 +48,7 @@ describe('getGaddag', () => {
   });
 
   it('deletes a corrupted dictionary', async () => {
-    dictionary = new Response(new Uint8Array(Gaddag.fromArray(['scrabble']).serialize().subarray(0, 10)));
+    dictionary = new Response(packGaddag(Gaddag.fromArray(['scrabble'])).slice(0, 40));
 
     expect(await getGaddag(Locale.FA_IR)).toBeUndefined();
     expect(deletedLocales).toContain(Locale.FA_IR);
@@ -105,5 +114,5 @@ describe('getGaddag', () => {
 });
 
 function createDictionary(words: string[], headers: Record<string, string> = {}): Response {
-  return new Response(new Uint8Array(Gaddag.fromArray(words).serialize()), { headers });
+  return new Response(packGaddag(Gaddag.fromArray(words)), { headers });
 }

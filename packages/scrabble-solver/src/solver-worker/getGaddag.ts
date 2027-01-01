@@ -1,11 +1,10 @@
-import { type Gaddag } from '@kamilmielnik/gaddag';
-import { loadGaddag } from '@scrabble-solver/solver';
+import { type Dictionary, loadGaddag } from '@scrabble-solver/solver';
 import { type Locale } from '@scrabble-solver/types';
 
 import { deleteDictionary, getDictionary } from './dictionaries';
 
 interface DeserializedDictionary {
-  gaddag: Gaddag;
+  gaddag: Dictionary;
   version: string;
 }
 
@@ -18,7 +17,7 @@ const deserializedDictionaries: Partial<Record<Locale, DeserializedDictionary>> 
  * returning, so the revalidation the caller triggers next downloads a fresh
  * dictionary instead of getting a 304 for the broken bytes.
  */
-export async function getGaddag(locale: Locale): Promise<Gaddag | undefined> {
+export async function getGaddag(locale: Locale): Promise<Dictionary | undefined> {
   const response = await getDictionary(locale);
 
   if (typeof response === 'undefined') {

@@ -1,4 +1,5 @@
 import { Gaddag } from '@kamilmielnik/gaddag';
+import { packGaddag } from '@scrabble-solver/solver';
 
 /**
  * Compact bytes can spell exponentially more words than their size suggests. The largest dictionary (Polish) has 3.3M
@@ -13,6 +14,5 @@ const MAX_ARCS = 7_000_000;
  * Takes seconds for the largest dictionaries, and throws on malformed bytes.
  */
 export function expandDictionary(compact: ArrayBuffer): Uint8Array<ArrayBuffer> {
-  const gaddag = Gaddag.deserializeCompact(new Uint8Array(compact), MAX_WORDS, MAX_LETTERS, MAX_ARCS);
-  return gaddag.serialize() as Uint8Array<ArrayBuffer>;
+  return packGaddag(Gaddag.deserializeCompact(new Uint8Array(compact), MAX_WORDS, MAX_LETTERS, MAX_ARCS));
 }

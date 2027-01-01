@@ -17,8 +17,9 @@ import {
   unpackResults,
 } from '@scrabble-solver/types';
 
-import { getWasmTraversal, loadGaddag } from './loadGaddag';
+import { type Dictionary, getWasmTraversal, loadGaddag } from './loadGaddag';
 import { MoveGenerator } from './MoveGenerator';
+import { packGaddag } from './packGaddag';
 import { ReferenceSolver } from './ReferenceSolver';
 
 type TileScores = Record<string, number>;
@@ -72,7 +73,7 @@ interface DifferentialScenario {
 
 const BLANK_CHARACTER = '?';
 
-const wasmGaddags = new WeakMap<Gaddag, Gaddag>();
+const wasmGaddags = new WeakMap<Gaddag, Dictionary>();
 
 const BASIC_TILES: TileScores = { a: 1, b: 3, c: 3, d: 2 };
 
@@ -2720,8 +2721,8 @@ function generateJson(gaddag: Gaddag, config: Config, board: Board, rack: string
   return results;
 }
 
-function toWasmGaddag(gaddag: Gaddag): Gaddag {
-  const wasmGaddag = wasmGaddags.get(gaddag) ?? loadGaddag(gaddag.serialize());
+function toWasmGaddag(gaddag: Gaddag): Dictionary {
+  const wasmGaddag = wasmGaddags.get(gaddag) ?? loadGaddag(packGaddag(gaddag));
   expect(getWasmTraversal(wasmGaddag)).toBeDefined();
   wasmGaddags.set(gaddag, wasmGaddag);
   return wasmGaddag;
