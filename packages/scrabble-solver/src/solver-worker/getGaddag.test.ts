@@ -135,6 +135,23 @@ describe('getGaddag', () => {
     expect((await getGaddag(Locale.IT_IT))?.has('solver')).toBe(true);
   });
 
+  it('loads the dictionary once for concurrent callers', async () => {
+    dictionary = createDictionary(['scrabble'], { etag: '"concurrent"' });
+    const [first, second] = await Promise.all([getGaddag(Locale.CA_ES), getGaddag(Locale.CA_ES)]);
+
+    expect(first?.has('scrabble')).toBe(true);
+    expect(second).toBe(first);
+    expect(readsCount).toBe(1);
+  });
+
+  it('looks for the dictionary again after concurrent callers found none', async () => {
+    dictionary = undefined;
+    expect(await Promise.all([getGaddag(Locale.CA_ES), getGaddag(Locale.CA_ES)])).toEqual([undefined, undefined]);
+
+    dictionary = createDictionary(['solver'], { etag: '"later"' });
+    expect((await getGaddag(Locale.CA_ES))?.has('solver')).toBe(true);
+  });
+
   it('falls back to the Date header for responses without an ETag', async () => {
     dictionary = createDictionary(['scrabble'], { date: 'Thu, 06 Aug 2026 00:00:00 GMT' });
     const first = await getGaddag(Locale.DE_DE);

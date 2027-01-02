@@ -17,6 +17,8 @@ interface DeserializedDictionary {
 
 const deserializedDictionaries: Partial<Record<Locale, DeserializedDictionary>> = {};
 
+const requests: Partial<Record<Locale, Promise<Dictionary | undefined> | undefined>> = {};
+
 /**
  * Returns undefined when there is no cached dictionary or when the cached
  * dictionary cannot be deserialized (it was downloaded by an app version with
@@ -24,7 +26,19 @@ const deserializedDictionaries: Partial<Record<Locale, DeserializedDictionary>> 
  * returning, so the revalidation the caller triggers next downloads a fresh
  * dictionary instead of getting a 304 for the broken bytes.
  */
-export async function getGaddag(locale: Locale): Promise<Dictionary | undefined> {
+export function getGaddag(locale: Locale): Promise<Dictionary | undefined> {
+  // Registered before the first await, so concurrent callers share one copy of the dictionary, which takes tens of MB.
+  const request =
+    requests[locale] ??
+    readGaddag(locale).finally(() => {
+      requests[locale] = undefined;
+    });
+
+  requests[locale] = request;
+  return request;
+}
+
+async function readGaddag(locale: Locale): Promise<Dictionary | undefined> {
   // Read from the cache rather than tracked in memory, so a dictionary another
   // tab downloaded into the shared cache is picked up here too.
   const cachedVersion = await getDictionaryVersion(locale);
