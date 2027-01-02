@@ -1,7 +1,7 @@
 import { BLANK } from '@scrabble-solver/constants';
 import { type Board, type Config } from '@scrabble-solver/types';
 
-import { createKeyComparator } from '@/lib/createKeyComparator';
+import { createStringComparator } from '@/lib/createStringComparator';
 import { type RemainingTile } from '@/types';
 
 export const getRemainingTiles = (
@@ -40,7 +40,8 @@ export const getRemainingTiles = (
     ++remainingTiles[letter].usedCount;
   }
 
-  const comparator = createKeyComparator('character', locale);
+  const comparator = createStringComparator(locale);
+  const sortedTiles = Object.values(remainingTiles).sort((a, b) => comparator(a.character, b.character));
 
-  return [...Object.values(remainingTiles).sort(comparator), blank];
+  return [...sortedTiles, blank];
 };

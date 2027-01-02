@@ -1,12 +1,9 @@
 import { type BoardWord, type ShowCoordinates } from '@scrabble-solver/types';
 
-import { createCoordinatesComparator } from '@/lib/createCoordinatesComparator';
-import { createKeyComparator } from '@/lib/createKeyComparator';
 import { createRegExp } from '@/lib/createRegExp';
-import { createSortComparator } from '@/lib/createSortComparator';
 import { getCoordinates } from '@/lib/getCoordinates';
-import { numberComparator } from '@/lib/numberComparator';
-import { type ComparatorFactory, type GroupedWords, type Sort, type VerifiedWord, WordColumnId } from '@/types';
+import { sortByNumber, sortByString } from '@/lib/sortByKey';
+import { type GroupedWords, type Sort, type SortDirection, type VerifiedWord, WordColumnId } from '@/types';
 
 export const getWordCoordinates = (word: BoardWord, showCoordinates: ShowCoordinates): string => {
   return getCoordinates({ isHorizontal: word.direction === 'horizontal', x: word.x, y: word.y }, showCoordinates);
@@ -29,21 +26,30 @@ export const groupWords = (words: VerifiedWord[], query: string): GroupedWords =
   );
 };
 
-const comparators: Record<WordColumnId, ComparatorFactory<VerifiedWord>> = {
-  [WordColumnId.Coordinates]: (locale: string, showCoordinates: ShowCoordinates) => {
-    return createCoordinatesComparator({ getItemCoordinates: getWordCoordinates, locale, showCoordinates });
+interface SortParameters {
+  direction: SortDirection;
+  items: VerifiedWord[];
+  locale: string;
+  showCoordinates: ShowCoordinates;
+}
+
+const sorters: Record<WordColumnId, (parameters: SortParameters) => VerifiedWord[]> = {
+  [WordColumnId.Coordinates]: (parameters) => {
+    return sortByString({ ...parameters, readKey: (word) => getWordCoordinates(word, parameters.showCoordinates) });
   },
-  [WordColumnId.Validity]: () => (a, b) => {
-    return numberComparator(Number(a.isValid), Number(b.isValid));
+  [WordColumnId.Validity]: (parameters) => {
+    return sortByNumber({ ...parameters, readKey: (word) => Number(word.isValid) });
   },
-  [WordColumnId.Word]: (locale: string) => createKeyComparator('word', locale),
+  [WordColumnId.Word]: (parameters) => {
+    return sortByString({ ...parameters, readKey: (word) => word.word });
+  },
 };
 
 export const sortWords = (
   words: VerifiedWord[],
-  sort: Sort<WordColumnId>,
+  { column, direction }: Sort<WordColumnId>,
   locale: string,
   showCoordinates: ShowCoordinates,
 ): VerifiedWord[] => {
-  return [...words].sort(createSortComparator({ comparators, locale, showCoordinates, sort }));
+  return sorters[column]({ direction, items: words, locale, showCoordinates });
 };

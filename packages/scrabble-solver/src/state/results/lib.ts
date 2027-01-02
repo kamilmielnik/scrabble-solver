@@ -1,15 +1,12 @@
 import { type Result, type ShowCoordinates } from '@scrabble-solver/types';
 
-import { createCoordinatesComparator } from '@/lib/createCoordinatesComparator';
-import { createKeyComparator } from '@/lib/createKeyComparator';
 import { createRegExp } from '@/lib/createRegExp';
-import { createSortComparator } from '@/lib/createSortComparator';
 import { getCoordinates as getPointCoordinates } from '@/lib/getCoordinates';
-import { type CellFilter, type ComparatorFactory, type GroupedResults, type Sort, ResultColumnId } from '@/types';
+import { sortByNumber, sortByString } from '@/lib/sortByKey';
+import { type CellFilter, type GroupedResults, type Sort, type SortDirection, ResultColumnId } from '@/types';
 
 export const getCoordinates = (result: Result, showCoordinates: ShowCoordinates): string => {
-  const firstCell = result.cells[0];
-  return getPointCoordinates({ isHorizontal: result.isHorizontal(), x: firstCell.x, y: firstCell.y }, showCoordinates);
+  return getPointCoordinates(result.position, showCoordinates);
 };
 
 export const groupResults = (
@@ -64,22 +61,43 @@ export const resultMatchesCellFilter = (result: Result, cellFilters: CellFilter[
   return matchesExcludeFilters && matchesIncludeFilters;
 };
 
-const comparators: Record<ResultColumnId, ComparatorFactory<Result>> = {
-  [ResultColumnId.BlanksCount]: (locale: string) => createKeyComparator('blanksCount', locale),
-  [ResultColumnId.ConsonantsCount]: (locale: string) => createKeyComparator('consonantsCount', locale),
-  [ResultColumnId.Coordinates]: (locale: string, showCoordinates: ShowCoordinates) => {
-    return createCoordinatesComparator({ getItemCoordinates: getCoordinates, locale, showCoordinates });
+interface SortParameters {
+  direction: SortDirection;
+  items: Result[];
+  locale: string;
+  showCoordinates: ShowCoordinates;
+}
+
+const sorters: Record<ResultColumnId, (parameters: SortParameters) => Result[]> = {
+  [ResultColumnId.BlanksCount]: (parameters) => {
+    return sortByNumber({ ...parameters, readKey: (result) => result.blanksCount });
   },
-  [ResultColumnId.Points]: (locale: string) => createKeyComparator('points', locale),
-  [ResultColumnId.TilesCount]: (locale: string) => createKeyComparator('tilesCount', locale),
-  [ResultColumnId.VowelsCount]: (locale: string) => createKeyComparator('vowelsCount', locale),
-  [ResultColumnId.Word]: (locale: string) => createKeyComparator('word', locale),
-  [ResultColumnId.WordsCount]: (locale: string) => createKeyComparator('wordsCount', locale),
+  [ResultColumnId.ConsonantsCount]: (parameters) => {
+    return sortByNumber({ ...parameters, readKey: (result) => result.consonantsCount });
+  },
+  [ResultColumnId.Coordinates]: (parameters) => {
+    return sortByString({ ...parameters, readKey: (result) => getCoordinates(result, parameters.showCoordinates) });
+  },
+  [ResultColumnId.Points]: (parameters) => {
+    return sortByNumber({ ...parameters, readKey: (result) => result.points });
+  },
+  [ResultColumnId.TilesCount]: (parameters) => {
+    return sortByNumber({ ...parameters, readKey: (result) => result.tilesCount });
+  },
+  [ResultColumnId.VowelsCount]: (parameters) => {
+    return sortByNumber({ ...parameters, readKey: (result) => result.vowelsCount });
+  },
+  [ResultColumnId.Word]: (parameters) => {
+    return sortByString({ ...parameters, readKey: (result) => result.word });
+  },
+  [ResultColumnId.WordsCount]: (parameters) => {
+    return sortByNumber({ ...parameters, readKey: (result) => result.wordsCount });
+  },
 };
 
 export const sortResults = (
   results: Result[] | undefined,
-  sort: Sort,
+  { column, direction }: Sort,
   locale: string,
   showCoordinates: ShowCoordinates,
 ): Result[] | undefined => {
@@ -87,5 +105,5 @@ export const sortResults = (
     return undefined;
   }
 
-  return [...results].sort(createSortComparator({ comparators, locale, showCoordinates, sort }));
+  return sorters[column]({ direction, items: results, locale, showCoordinates });
 };
