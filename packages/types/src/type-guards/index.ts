@@ -1,4 +1,3 @@
-export { isBingo } from './isBingo';
 export { isBoardJson } from './isBoardJson';
 export { isCellJson } from './isCellJson';
 export { isError } from './isError';

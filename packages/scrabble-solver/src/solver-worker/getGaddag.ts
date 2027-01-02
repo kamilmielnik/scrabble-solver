@@ -1,14 +1,23 @@
-import { Gaddag } from '@kamilmielnik/gaddag';
+import { type Dictionary, loadGaddag } from '@scrabble-solver/solver';
 import { type Locale } from '@scrabble-solver/types';
 
-import { deleteDictionary, getDictionary } from './dictionaries';
+import {
+  convertLegacyDictionary,
+  deleteDictionary,
+  getDictionary,
+  getDictionaryVersion,
+  readVersion,
+  replaceLegacyDictionary,
+} from './dictionaries';
 
 interface DeserializedDictionary {
-  gaddag: Gaddag;
+  gaddag: Dictionary;
   version: string;
 }
 
 const deserializedDictionaries: Partial<Record<Locale, DeserializedDictionary>> = {};
+
+const requests: Partial<Record<Locale, Promise<Dictionary | undefined> | undefined>> = {};
 
 /**
  * Returns undefined when there is no cached dictionary or when the cached
@@ -17,22 +26,41 @@ const deserializedDictionaries: Partial<Record<Locale, DeserializedDictionary>> 
  * returning, so the revalidation the caller triggers next downloads a fresh
  * dictionary instead of getting a 304 for the broken bytes.
  */
-export async function getGaddag(locale: Locale): Promise<Gaddag | undefined> {
+export function getGaddag(locale: Locale): Promise<Dictionary | undefined> {
+  // Callers that come before the dictionary is loaded get the same one, because each copy takes tens of MB of memory.
+  const request =
+    requests[locale] ??
+    readGaddag(locale).finally(() => {
+      requests[locale] = undefined;
+    });
+
+  requests[locale] = request;
+  return request;
+}
+
+async function readGaddag(locale: Locale): Promise<Dictionary | undefined> {
+  // The version is always read from the cache, because another tab could have downloaded a new dictionary.
+  const cachedVersion = await getDictionaryVersion(locale);
+  const deserialized = deserializedDictionaries[locale];
+
+  if (deserialized && deserialized.version === cachedVersion) {
+    return deserialized.gaddag;
+  }
+
   const response = await getDictionary(locale);
 
   if (typeof response === 'undefined') {
     return undefined;
   }
 
-  const version = readVersion(response);
-  const deserialized = deserializedDictionaries[locale];
+  const version = readVersion(response.headers);
 
   if (deserialized && deserialized.version === version) {
     return deserialized.gaddag;
   }
 
   try {
-    const gaddag = Gaddag.deserialize(new Uint8Array(await response.arrayBuffer()));
+    const gaddag = await loadDictionary(locale, response);
 
     if (typeof version !== 'undefined') {
       deserializedDictionaries[locale] = { gaddag, version };
@@ -46,17 +74,15 @@ export async function getGaddag(locale: Locale): Promise<Gaddag | undefined> {
   }
 }
 
-/**
- * Read from the cached response rather than tracked in memory, so a dictionary
- * another tab downloaded into the shared cache is picked up here too.
- */
-function readVersion(response: Response): string | undefined {
-  const etag = response.headers.get('etag');
+async function loadDictionary(locale: Locale, response: Response): Promise<Dictionary> {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const converted = convertLegacyDictionary(bytes);
+  const gaddag = loadGaddag(converted ?? bytes);
 
-  if (etag !== null) {
-    return etag;
+  if (converted) {
+    // There is no need to wait for this. If it fails, the next visit converts the dictionary again.
+    replaceLegacyDictionary(locale, converted, response).catch(() => undefined);
   }
 
-  const parts = ['date', 'content-length'].map((name) => response.headers.get(name) ?? '');
-  return parts.every((part) => part === '') ? undefined : parts.join('|');
+  return gaddag;
 }

@@ -1,7 +1,7 @@
 /* eslint-disable max-lines */
 
 import { BONUS_CHARACTER, CONSONANTS, VOWELS } from '@scrabble-solver/constants';
-import { type Config, type ConfigJson, Cell, isConsonant, isVowel, Locale, Tile } from '@scrabble-solver/types';
+import { type Config, type ConfigJson, isConsonant, isVowel, Locale } from '@scrabble-solver/types';
 import { describe, expect, it } from 'bun:test';
 
 import * as games from '../games';
@@ -145,8 +145,8 @@ describe('Polish', () => {
     const centerBonus = polishLiteraki.bonuses.find(({ x, y }) => x === 7 && y === 7);
 
     expect(centerBonus?.type).toBe(BONUS_CHARACTER);
-    expect(centerBonus?.canApply(polishLiteraki, getEmptyCell('ż', 7, 7))).toBe(true);
-    expect(centerBonus?.canApply(polishLiteraki, getEmptyCell('a', 7, 7))).toBe(false);
+    expect(centerBonus?.score).toBe(polishLiteraki.getCharacterPoints('ż'));
+    expect(centerBonus?.score).not.toBe(polishLiteraki.getCharacterPoints('a'));
   });
 });
 
@@ -206,10 +206,6 @@ describe('consonant and vowel groups', () => {
     expect(isVowel('y', Locale.EN_US)).toBe(true);
   });
 });
-
-function getEmptyCell(character: string, x: number, y: number): Cell {
-  return new Cell({ tile: new Tile({ character }), x, y });
-}
 
 function isArabicBlockLetter(character: string): boolean {
   const codePoint = character.codePointAt(0) ?? 0;

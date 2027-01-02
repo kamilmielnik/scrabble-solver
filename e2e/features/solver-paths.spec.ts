@@ -212,7 +212,9 @@ test.describe('Solver paths', () => {
       await page.keyboard.press('Shift');
       await Lib.waitForCachedDictionary(page);
 
-      expect(await page.evaluate(readCachedDictionaryLength)).toBe((await plainDictionary.body()).byteLength);
+      // The worker converts the dictionary before it caches it, and the converted one is larger.
+      const { byteLength } = await plainDictionary.body();
+      expect(await page.evaluate(readCachedDictionaryLength)).toBeGreaterThan(byteLength);
     });
 
     test('revalidates with the stored ETag and keeps the body on a 304', async ({ context, page }) => {
@@ -231,6 +233,26 @@ test.describe('Solver paths', () => {
 
       expect((await revalidation).status()).toBe(304);
       expect(await Lib.isDictionaryCached(secondTab)).toBe(true);
+    });
+
+    test('converts a dictionary cached by a previous app version once, and solves with it', async ({
+      context,
+      page,
+    }) => {
+      await Lib.visitIndex(page);
+      await page.keyboard.press('Shift');
+      await Lib.waitForCachedDictionary(page);
+      const convertedLength = await page.evaluate(readCachedDictionaryLength);
+      await page.evaluate(cacheLegacyDictionary);
+      expect(await page.evaluate(readCachedDictionaryLength)).toBeLessThan(convertedLength);
+
+      const secondTab = await context.newPage();
+      const solveRequests = Lib.trackRequests(secondTab, '/api/solve');
+      await solveQi(secondTab);
+
+      await Lib.assertResult(secondTab, 0, 'qi', 11);
+      expect(solveRequests).toEqual([]);
+      await expect.poll(() => secondTab.evaluate(readCachedDictionaryLength)).toBe(convertedLength);
     });
 
     test('replaces a dictionary it cannot read, and solves through the server meanwhile', async ({ context, page }) => {
@@ -324,6 +346,15 @@ async function isRevalidationTimeSaved(): Promise<boolean> {
   const cache = await caches.open('dictionary-revalidated-at');
 
   return typeof (await cache.match('/api/dictionary/en-US')) !== 'undefined';
+}
+
+/** Caches the dictionary like app versions up to 2.19.3: as the server sends it, and without a version. */
+async function cacheLegacyDictionary(): Promise<void> {
+  const url = '/api/dictionary/en-US';
+  const cache = await caches.open('dictionary-api-cache');
+  const etag = (await cache.match(url))?.headers.get('etag') ?? '';
+  const body = await (await fetch(url)).arrayBuffer();
+  await cache.put(url, new Response(body, { headers: { etag } }));
 }
 
 async function readCachedDictionaryLength(): Promise<number> {

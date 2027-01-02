@@ -1,4 +1,4 @@
-import { Gaddag } from '@kamilmielnik/gaddag';
+import { Gaddag, packGaddag } from '@kamilmielnik/gaddag';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import { noop } from '../../lib/noop';
@@ -38,14 +38,14 @@ afterEach(() => {
 });
 
 describe('buildDictionary', () => {
-  it('builds the dictionary the server would send in full', async () => {
-    expect(await buildDictionary(createCompact())).toEqual(gaddag.serialize() as Uint8Array<ArrayBuffer>);
+  it('builds the dictionary in the format that the solver loads the fastest', async () => {
+    expect(await buildDictionary(createCompact())).toEqual(packGaddag(gaddag));
   });
 
   it('builds it without a worker where a worker cannot start another', async () => {
     Object.assign(globalThis, { Worker: undefined });
 
-    expect(await buildDictionary(createCompact())).toEqual(gaddag.serialize() as Uint8Array<ArrayBuffer>);
+    expect(await buildDictionary(createCompact())).toEqual(packGaddag(gaddag));
   });
 
   it('rejects malformed bytes', async () => {

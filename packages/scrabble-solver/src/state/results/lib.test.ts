@@ -1,3 +1,6 @@
+import { Locale, Result } from '@scrabble-solver/types';
+import { mock } from 'bun:test';
+
 import { createResult } from '../../test/fixtures';
 import { type CellFilter, ResultColumnId, SortDirection } from '../../types';
 
@@ -27,6 +30,22 @@ describe('groupResults', () => {
 
   it('treats everything as matching with an empty query', () => {
     expect(groupResults([cat, dog], '', [])).toEqual({ matching: [cat, dog], other: [] });
+  });
+
+  it('does not work out results when there is nothing to match', () => {
+    const readWord = mock(() => 'cat');
+    const source = {
+      countCollisions: () => 0,
+      hasCell: () => false,
+      readJson: () => ({ blankIndices: [], isHorizontal: true, tiles: [], x: 0, y: 0 }),
+      readPlacement: () => ({ cells: [], collisions: [] }),
+      readWord,
+    };
+    const result = new Result({ id: 1, locale: Locale.EN_US, points: 1, source });
+
+    groupResults([result], ' ', []);
+
+    expect(readWord).not.toHaveBeenCalled();
   });
 
   it('matches case-insensitively as a regular expression', () => {
@@ -72,6 +91,24 @@ describe('resultMatchesCellFilter', () => {
         { type: 'include', x: 9, y: 9 },
       ]),
     ).toBe(false);
+  });
+
+  it('does not create the cells of a result', () => {
+    const readPlacement = mock(() => ({ cells: [], collisions: [] }));
+    const source = {
+      countCollisions: () => 0,
+      hasCell: () => true,
+      readJson: () => ({ blankIndices: [], isHorizontal: true, tiles: [], x: 0, y: 0 }),
+      readPlacement,
+      readWord: () => 'cat',
+    };
+
+    resultMatchesCellFilter(new Result({ id: 1, locale: Locale.EN_US, points: 1, source }), [
+      { type: 'include', x: 0, y: 0 },
+      { type: 'exclude', x: 1, y: 1 },
+    ]);
+
+    expect(readPlacement).not.toHaveBeenCalled();
   });
 
   it('compares both coordinates', () => {

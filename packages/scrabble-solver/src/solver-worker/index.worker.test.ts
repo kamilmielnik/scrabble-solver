@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-call */
 
 import { Gaddag } from '@kamilmielnik/gaddag';
-import { type ResultJson, Board, Game, Locale } from '@scrabble-solver/types';
+import { type PackedResults, type ResultJson, Board, Game, Locale, unpackResults } from '@scrabble-solver/types';
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 
 import { noop } from '../lib/noop';
@@ -18,15 +18,20 @@ type Listener = (event: { data: SolverWorkerRequest }) => void;
 const gaddag = Gaddag.fromArray(['at', 'cat', 'zebra']);
 const listeners: Listener[] = [];
 const posted: SolverWorkerResponse[] = [];
+const transferred: Transferable[][] = [];
 const getGaddag = mock((_locale: Locale): Promise<Gaddag | undefined> => Promise.resolve(gaddag));
 const revalidateDictionary = mock((_locale: Locale): Promise<void> => Promise.resolve());
+const warmUpSolver = mock((_gaddag: Gaddag, _locale: Locale, _shouldContinue: () => boolean) => Promise.resolve());
 const selfDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'self');
 
 Object.defineProperty(globalThis, 'self', {
   configurable: true,
   value: {
     addEventListener: (_type: string, listener: Listener) => listeners.push(listener),
-    postMessage: (message: SolverWorkerResponse) => posted.push(message),
+    postMessage: (message: SolverWorkerResponse, transferables: Transferable[]) => {
+      posted.push(message);
+      transferred.push(transferables);
+    },
   },
 });
 
@@ -36,6 +41,7 @@ afterAll(() => {
 
 await mock.module('./getGaddag', () => ({ getGaddag }));
 await mock.module('./dictionaries', () => ({ revalidateDictionary }));
+await mock.module('./warmUpSolver', () => ({ warmUpSolver }));
 await mock.module('@scrabble-solver/dictionaries', () => ({ dictionaries: { get: () => Promise.resolve(gaddag) } }));
 await mock.module('@scrabble-solver/logger', () => ({ logError: noop, logEvent: noop }));
 
@@ -53,8 +59,10 @@ let nextId = 0;
 
 beforeEach(() => {
   posted.length = 0;
+  transferred.length = 0;
   getGaddag.mockClear();
   revalidateDictionary.mockClear();
+  warmUpSolver.mockClear();
   getGaddag.mockImplementation(() => Promise.resolve(gaddag));
   revalidateDictionary.mockImplementation(() => Promise.resolve());
 });
@@ -68,6 +76,25 @@ describe('solve', () => {
 
     expect(response.outcome).toBe('answered');
     expect(readWords(response)).toContain('cat');
+  });
+
+  it('answers exactly like /api/solve', async () => {
+    const id = ++nextId;
+    const response = createApiResponse();
+
+    await solveRoute(createApiRequest({ body: solvePayload }), response);
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+
+    expect(readResults(await waitForResponse(id))).toEqual(response.body as ResultJson[]);
+  });
+
+  it('moves the arrays of the results instead of cloning them', async () => {
+    const id = ++nextId;
+
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+    const { points, positions, tiles } = ((await waitForResponse(id)) as { data: PackedResults }).data;
+
+    expect(transferred).toEqual([[points.buffer, positions.buffer, tiles.buffer]]);
   });
 
   it('marks blanks in the rack as blank tiles', async () => {
@@ -228,6 +255,66 @@ describe('prefetch', () => {
     expect(getGaddag).toHaveBeenCalledWith(Locale.PL_PL);
   });
 
+  it('warms up the solver with the dictionary until a solve comes', async () => {
+    dispatch({ id: ++nextId, locale: Locale.PL_PL, type: 'prefetch' });
+    await flushMicrotasks();
+
+    expect(warmUpSolver).toHaveBeenCalledTimes(1);
+    const [dictionary, locale, shouldContinue] = warmUpSolver.mock.calls[0];
+    expect(dictionary).toBe(gaddag);
+    expect(locale).toBe(Locale.PL_PL);
+    expect(shouldContinue()).toBe(true);
+
+    const id = ++nextId;
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+
+    expect(shouldContinue()).toBe(false);
+    await waitForResponse(id);
+  });
+
+  it('warms up the solver after a solve that had no dictionary', async () => {
+    const { promise, resolve } = createDeferred<void>();
+    revalidateDictionary.mockImplementation(() => promise);
+    getGaddag.mockImplementation(() => Promise.resolve(undefined));
+    dispatch({ id: ++nextId, locale: Locale.PL_PL, type: 'prefetch' });
+
+    const id = ++nextId;
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+    expect(await waitForResponse(id)).toEqual({ id, outcome: 'unavailable' });
+
+    getGaddag.mockImplementation(() => Promise.resolve(gaddag));
+    resolve();
+    await flushMicrotasks();
+
+    const [, , shouldContinue] = warmUpSolver.mock.calls[0];
+    expect(shouldContinue()).toBe(true);
+  });
+
+  it('lets a solve that waits for the same dictionary go before warming up', async () => {
+    const { promise, resolve } = createDeferred<Gaddag | undefined>();
+    getGaddag.mockImplementation(() => promise);
+    dispatch({ id: ++nextId, locale: Locale.PL_PL, type: 'prefetch' });
+    await flushMicrotasks();
+
+    const id = ++nextId;
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+    resolve(gaddag);
+    await flushMicrotasks();
+
+    const [, , shouldContinue] = warmUpSolver.mock.calls[0];
+    expect(shouldContinue()).toBe(false);
+    await waitForResponse(id);
+  });
+
+  it('does not warm up the solver without a dictionary', async () => {
+    getGaddag.mockImplementation(() => Promise.resolve(undefined));
+
+    dispatch({ id: ++nextId, locale: Locale.PL_PL, type: 'prefetch' });
+    await flushMicrotasks();
+
+    expect(warmUpSolver).not.toHaveBeenCalled();
+  });
+
   it('does not surface a failure to deserialize', async () => {
     const { promise, reject } = createDeferred<Gaddag | undefined>();
     getGaddag.mockImplementation(() => promise);
@@ -256,7 +343,7 @@ async function waitForResponse(id: number): Promise<SolverWorkerResponse> {
 }
 
 function readResults(response: SolverWorkerResponse): ResultJson[] {
-  return (response as { data: ResultJson[] }).data;
+  return unpackResults((response as { data: PackedResults }).data);
 }
 
 function readWords(response: SolverWorkerResponse): string[] {

@@ -2,7 +2,7 @@
 
 import { getConfig } from '@scrabble-solver/configs';
 import { BLANK } from '@scrabble-solver/constants';
-import { solve } from '@scrabble-solver/solver';
+import { solvePacked } from '@scrabble-solver/solver';
 import { type Locale, Board, Tile } from '@scrabble-solver/types';
 
 import { INVALID_BOARD_MESSAGE, isBoardValid } from '@/api/isBoardValid';
@@ -11,6 +11,8 @@ import { type SolveRequestPayload, type VerifiedWord, type VerifyRequestPayload 
 import { revalidateDictionary } from './dictionaries';
 import { getGaddag } from './getGaddag';
 import { type SolverWorkerRequest, type SolverWorkerResponse } from './messages';
+import { warmUpSolver } from './warmUpSolver';
+import { yieldToQueuedMessages } from './yieldToQueuedMessages';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -19,6 +21,9 @@ declare const self: DedicatedWorkerGlobalScope;
  * would queue stale solves ahead of the latest one.
  */
 let latestSolveId = 0;
+
+/** The latest solve that the worker had a dictionary for. The server does the others. */
+let latestLocalSolveId = 0;
 
 self.addEventListener('message', ({ data }: MessageEvent<SolverWorkerRequest>) => {
   if (data.type === 'solve') {
@@ -48,6 +53,7 @@ async function handleSolve(id: number, payload: SolveRequestPayload): Promise<So
     return { id, outcome: 'unavailable' };
   }
 
+  latestLocalSolveId = id;
   await yieldToQueuedMessages();
 
   if (latestSolveId !== id) {
@@ -55,7 +61,7 @@ async function handleSolve(id: number, payload: SolveRequestPayload): Promise<So
   }
 
   const tiles = characters.map((character) => new Tile({ character, isBlank: character === BLANK }));
-  return { data: solve(gaddag, config, Board.fromJson(board), tiles), id, outcome: 'answered' };
+  return { data: solvePacked(gaddag, config, Board.fromJson(board), tiles), id, outcome: 'answered' };
 }
 
 async function handleVerify(
@@ -90,18 +96,28 @@ async function handleVerify(
 }
 
 /**
- * Deserializes the dictionary ahead of the first solve, so it does not pay the
- * cold-start cost. Warms even when revalidation fails (e.g. offline) - a
- * previously cached dictionary can still be deserialized.
+ * Loads the dictionary and warms up the solver, so that the first solve is as fast as the later ones. Does it even when
+ * revalidation fails (e.g. offline), because there can be a dictionary in the cache.
  */
 async function prefetchDictionary(locale: Locale): Promise<void> {
+  const previousLocalSolveId = latestLocalSolveId;
+
   try {
     await revalidateDictionary(locale);
   } catch {
     // Solving falls back to the server until a later revalidation succeeds.
   }
 
-  await getGaddag(locale);
+  const gaddag = await getGaddag(locale);
+
+  if (gaddag) {
+    const previousSolveId = latestSolveId;
+
+    // Stops when a real solve comes: it must not wait, and it warms up the solver too.
+    await warmUpSolver(gaddag, locale, () => {
+      return latestSolveId === previousSolveId && latestLocalSolveId === previousLocalSolveId;
+    });
+  }
 }
 
 /**
@@ -115,20 +131,19 @@ function revalidateInBackground(locale: Locale): void {
 
 async function respond(id: number, handle: () => Promise<SolverWorkerResponse>): Promise<void> {
   try {
-    self.postMessage(await handle());
+    const response = await handle();
+    self.postMessage(response, getTransferables(response));
   } catch {
     self.postMessage({ id, outcome: 'unavailable' } satisfies SolverWorkerResponse);
   }
 }
 
-/**
- * Messages queued behind this handler dispatch only between macrotasks - a
- * MessageChannel round-trip lets them register before an expensive solve.
- */
-function yieldToQueuedMessages(): Promise<void> {
-  return new Promise((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => resolve();
-    port2.postMessage(null);
-  });
+/** The worker does not need the results anymore, so their arrays can move to the main thread without being copied. */
+function getTransferables(response: SolverWorkerResponse): Transferable[] {
+  if (response.outcome !== 'answered' || !('positions' in response.data)) {
+    return [];
+  }
+
+  const { points, positions, tiles } = response.data;
+  return [points.buffer, positions.buffer, tiles.buffer];
 }

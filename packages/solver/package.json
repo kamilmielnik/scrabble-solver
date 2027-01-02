@@ -31,17 +31,19 @@
   "homepage": "https://scrabble-solver.org",
   "scripts": {
     "benchmark": "bun benchmarks/index.ts",
-    "build": "tsc --project tsconfig.build.json && bun check",
-    "clean": "rimraf build/",
-    "test": "bun test --timeout 180000 src benchmarks"
+    "build": "bun run build:wasm && tsc --project tsconfig.build.json && bun check",
+    "build:wasm": "bun scripts/build-wasm.ts",
+    "clean": "rimraf build/ src/traversalWasm.ts",
+    "test": "bun run build:wasm && bun test --timeout 180000 src benchmarks"
   },
   "dependencies": {
-    "@kamilmielnik/gaddag": "5.0.0",
+    "@kamilmielnik/gaddag": "5.1.0",
     "@scrabble-solver/constants": "2.19.4",
     "@scrabble-solver/types": "2.19.4"
   },
   "devDependencies": {
     "@scrabble-solver/configs": "2.19.4",
-    "@scrabble-solver/dictionaries": "2.19.4"
+    "@scrabble-solver/dictionaries": "2.19.4",
+    "assemblyscript": "0.28.21"
   }
 }

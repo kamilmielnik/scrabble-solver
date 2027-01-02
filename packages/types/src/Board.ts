@@ -59,26 +59,6 @@ export class Board {
     return new Board({ rows });
   }
 
-  public collides(cell: Cell): boolean {
-    return this.collidesUp(cell) || this.collidesDown(cell) || this.collidesLeft(cell) || this.collidesRight(cell);
-  }
-
-  public collidesDown({ x, y }: Cell): boolean {
-    return y < this.rowsCount - 1 && !this.rows[y + 1][x].isEmpty;
-  }
-
-  public collidesLeft({ x, y }: Cell): boolean {
-    return x > 0 && !this.rows[y][x - 1].isEmpty;
-  }
-
-  public collidesRight({ x, y }: Cell): boolean {
-    return x < this.columnsCount - 1 && !this.rows[y][x + 1].isEmpty;
-  }
-
-  public collidesUp({ x, y }: Cell): boolean {
-    return y > 0 && !this.rows[y - 1][x].isEmpty;
-  }
-
   public equals(other: Board): boolean {
     return (
       this.columnsCount === other.columnsCount &&
@@ -99,14 +79,6 @@ export class Board {
 
   public getCollidingWords(word: BoardWord): BoardWord[] {
     return getCollidingWords(this, word);
-  }
-
-  public getColumn(index: number): Cell[] {
-    return this.rows.map((row) => row[index]);
-  }
-
-  public getRow(index: number): Cell[] {
-    return this.rows[index];
   }
 
   public getTilesCount(): number {
@@ -133,9 +105,5 @@ export class Board {
 
   public updateCell(x: number, y: number, updateCell: (cell: Cell) => Cell): void {
     this.rows[y][x] = updateCell(this.rows[y][x]);
-  }
-
-  public updateRow(y: number, updateRow: (cells: Cell[]) => Cell[]): void {
-    this.rows[y] = updateRow(this.rows[y]);
   }
 }

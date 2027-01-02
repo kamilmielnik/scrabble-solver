@@ -3,7 +3,7 @@
 import { Locale } from '@scrabble-solver/types';
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 
-import { DICTIONARY_CACHE, REVALIDATED_AT_CACHE } from './constants';
+import { DICTIONARY_CACHE, REVALIDATED_AT_CACHE, VERSION_HEADER } from './constants';
 import type * as getDictionaryModule from './getDictionary';
 import { getDictionaryUrl } from './getDictionaryUrl';
 import type * as revalidateDictionaryModule from './revalidateDictionary';
@@ -12,6 +12,8 @@ const HOUR = 60 * 60 * 1000;
 
 const fetchCalls: { cache: RequestCache | undefined; ifNoneMatch: string | undefined; url: string }[] = [];
 const updatedTimestamps: string[] = [];
+/** The version in the request header of each cached dictionary. */
+const versions = new Map<string, string | null>();
 let respond: () => Promise<Response> = () => Promise.resolve(notModified());
 
 let build = (compact: ArrayBuffer) => Promise.resolve(new Uint8Array(compact));
@@ -97,6 +99,7 @@ describe('revalidateDictionary', () => {
     await revalidateDictionary(locale);
     const cached = await (await caches.open(DICTIONARY_CACHE)).match(getDictionaryUrl(locale));
     expect(await cached?.text()).toBe('built from compact');
+    expect(versions.get(`${DICTIONARY_CACHE} ${getDictionaryUrl(locale)}`)).toBe('"v1"');
     expect(cached?.headers.get('etag')).toBe('"v1"');
     expect(cached?.headers.get('date')).toBe(headers.date);
     expect(cached?.headers.has('content-length')).toBe(false);
@@ -240,7 +243,9 @@ function createCacheStorage(): CacheStorage {
       Promise.resolve({
         delete: (url: string) => Promise.resolve(entries.delete(`${name} ${url}`)),
         match: (url: string) => Promise.resolve(entries.get(`${name} ${url}`)?.clone()),
-        put: (url: string, response: Response) => {
+        put: (key: Request | string, response: Response) => {
+          const url = typeof key === 'string' ? key : new URL(key.url).pathname;
+          versions.set(`${name} ${url}`, typeof key === 'string' ? null : key.headers.get(VERSION_HEADER));
           entries.set(`${name} ${url}`, response);
           return Promise.resolve();
         },

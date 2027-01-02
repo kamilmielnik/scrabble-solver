@@ -50,9 +50,15 @@ describe('median', () => {
 });
 
 describe('formatDuration', () => {
-  it('rounds durations under a second to whole milliseconds', () => {
-    expect(formatDuration(0.4)).toBe('0 ms');
-    expect(formatDuration(1.5)).toBe('2 ms');
+  it('keeps one decimal below 10 ms', () => {
+    expect(formatDuration(0.16)).toBe('0.2 ms');
+    expect(formatDuration(1.5)).toBe('1.5 ms');
+    expect(formatDuration(9.94)).toBe('9.9 ms');
+  });
+
+  it('rounds longer durations under a second to whole milliseconds', () => {
+    expect(formatDuration(9.96)).toBe('10 ms');
+    expect(formatDuration(20.5)).toBe('21 ms');
     expect(formatDuration(999)).toBe('999 ms');
   });
 

@@ -1,6 +1,7 @@
 import { type Locale } from '@scrabble-solver/types';
 
 import { buildDictionary } from './buildDictionary';
+import { cacheDictionary } from './cacheDictionary';
 import { DICTIONARY_CACHE } from './constants';
 import { expirationManager } from './expirationManager';
 import { getDictionaryDownloadUrl } from './getDictionaryDownloadUrl';
@@ -95,28 +96,11 @@ async function revalidate(locale: Locale): Promise<void> {
   const compact = await response.arrayBuffer();
 
   try {
-    await cache.put(url, new Response(await buildDictionary(compact), { headers: getVersionHeaders(response) }));
+    await cacheDictionary(locale, await buildDictionary(compact), response);
   } catch (error) {
     failedAt[locale] = Date.now();
     throw error;
   }
 
   await expirationManager.updateTimestamp(url);
-}
-
-/**
- * The cached body is not the downloaded one, so of its headers only those that tell versions apart still apply.
- */
-function getVersionHeaders({ headers }: Response): Headers {
-  const versionHeaders = new Headers();
-
-  for (const name of ['date', 'etag']) {
-    const value = headers.get(name);
-
-    if (value !== null) {
-      versionHeaders.set(name, value);
-    }
-  }
-
-  return versionHeaders;
 }

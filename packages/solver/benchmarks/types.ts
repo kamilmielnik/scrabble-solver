@@ -1,5 +1,15 @@
 import { type Locale } from '@scrabble-solver/types';
 
+export enum Engine {
+  TypeScript = 'TypeScript',
+  WebAssembly = 'WebAssembly',
+}
+
+export interface EngineMeasurements {
+  engine: Engine;
+  measurements: Measurement[];
+}
+
 export interface LanguageScenario {
   baseRack: string[];
   boardRows: string[];

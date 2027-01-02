@@ -1,6 +1,6 @@
 /* eslint-disable max-lines */
 
-import { Gaddag } from '@kamilmielnik/gaddag';
+import { Gaddag, packGaddag } from '@kamilmielnik/gaddag';
 import { getConfig, languages } from '@scrabble-solver/configs';
 import { BONUS_CHARACTER, BONUS_WORD } from '@scrabble-solver/constants';
 import {
@@ -14,8 +14,10 @@ import {
   Locale,
   Result,
   Tile,
+  unpackResults,
 } from '@scrabble-solver/types';
 
+import { type Dictionary, getWasmTraversal, loadGaddag } from './loadGaddag';
 import { MoveGenerator } from './MoveGenerator';
 import { ReferenceSolver } from './ReferenceSolver';
 
@@ -69,6 +71,8 @@ interface DifferentialScenario {
 }
 
 const BLANK_CHARACTER = '?';
+
+const wasmGaddags = new WeakMap<Gaddag, Dictionary>();
 
 const BASIC_TILES: TileScores = { a: 1, b: 3, c: 3, d: 2 };
 
@@ -304,7 +308,7 @@ describe('MoveGenerator - rack edge cases', () => {
   });
 
   it('ignores rack tiles with characters outside the config alphabet', () => {
-    expect(generate(gaddag, config, board, ['b', 'x'])).toEqual(generate(gaddag, config, board, ['b']));
+    expect(generateJson(gaddag, config, board, ['b', 'x'])).toEqual(generateJson(gaddag, config, board, ['b']));
   });
 
   it('returns nothing when rack characters do not occur in the dictionary', () => {
@@ -485,8 +489,8 @@ describe('MoveGenerator - anchoring and connectivity', () => {
     const config = createConfig(BASIC_TILES);
     const board = Board.create(5, 5);
     board.updateCell(2, 2, () => new Cell({ isEmpty: true, tile: new Tile({ character: 'a' }), x: 2, y: 2 }));
-    expect(generate(gaddag, config, board, ['a', 'b'])).toEqual(
-      generate(gaddag, config, Board.create(5, 5), ['a', 'b']),
+    expect(generateJson(gaddag, config, board, ['a', 'b'])).toEqual(
+      generateJson(gaddag, config, Board.create(5, 5), ['a', 'b']),
     );
   });
 });
@@ -1259,6 +1263,27 @@ describe('MoveGenerator - equivalence with a brute-force reference solver', () =
 
   it('matches with blanks', () => {
     const results = expectMatchesReference(gaddag, config, createBoard(5, 5, cluster()), ['b', BLANK_CHARACTER]);
+    expect(results.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [['e', 'e', 'd']],
+    [['e', 'e', 'd', BLANK_CHARACTER]],
+    [['e', 'd', 'd', BLANK_CHARACTER, BLANK_CHARACTER]],
+    [['d', 'e', BLANK_CHARACTER, BLANK_CHARACTER, BLANK_CHARACTER]],
+    [['e', BLANK_CHARACTER, BLANK_CHARACTER, BLANK_CHARACTER, BLANK_CHARACTER]],
+    [Array<string>(7).fill(BLANK_CHARACTER)],
+  ])('matches with every way to use blanks for repeated letters of %j', (rack) => {
+    const bonusConfig = createConfig(tiles, {
+      bingo: { multiplier: 2 },
+      blankScore: 1,
+      bonuses: [
+        { multiplier: 3, type: BONUS_CHARACTER, x: 2, y: 1 },
+        { multiplier: 2, type: BONUS_WORD, x: 2, y: 3 },
+      ],
+      rackSize: 4,
+    });
+    const results = expectMatchesReference(gaddag, bonusConfig, createBoard(5, 5, cluster()), rack);
     expect(results.length).toBeGreaterThan(0);
   });
 
@@ -2641,8 +2666,8 @@ describe('MoveGenerator - unusual input', () => {
     const gaddag = Gaddag.fromArray(['ab']);
     const board = Board.create(5, 5);
     board.updateCell(0, 0, () => new Cell({ isEmpty: false, x: 0, y: 0 }));
-    expect(generate(gaddag, config, board, ['a', 'b'])).toEqual(
-      generate(gaddag, config, Board.create(5, 5), ['a', 'b']),
+    expect(generateJson(gaddag, config, board, ['a', 'b'])).toEqual(
+      generateJson(gaddag, config, Board.create(5, 5), ['a', 'b']),
     );
   });
 
@@ -2710,7 +2735,17 @@ function generate(gaddag: Gaddag, config: Config, board: Board, rack: string[]):
 }
 
 function generateJson(gaddag: Gaddag, config: Config, board: Board, rack: string[]): ResultJson[] {
-  return new MoveGenerator(gaddag, config, board, createRack(rack)).run();
+  const results = unpackResults(new MoveGenerator(gaddag, config, board, createRack(rack)).run());
+  const wasmResults = unpackResults(new MoveGenerator(toWasmGaddag(gaddag), config, board, createRack(rack)).run());
+  expect(wasmResults).toEqual(results);
+  return results;
+}
+
+function toWasmGaddag(gaddag: Gaddag): Dictionary {
+  const wasmGaddag = wasmGaddags.get(gaddag) ?? loadGaddag(packGaddag(gaddag));
+  expect(getWasmTraversal(wasmGaddag)).toBeDefined();
+  wasmGaddags.set(gaddag, wasmGaddag);
+  return wasmGaddag;
 }
 
 function expectMatchesReference(gaddag: Gaddag, config: Config, board: Board, rack: string[]): Result[] {

@@ -1,9 +1,11 @@
-/* eslint-disable max-lines */
-import { describe, expect, it } from 'bun:test';
+/* eslint-disable max-lines, no-bitwise */
+import { describe, expect, it, mock } from 'bun:test';
 
 import { Board } from './Board';
 import { Cell } from './Cell';
+import { unpackResults } from './lib';
 import { Locale } from './Locale';
+import { type PackedResults, BLANK_FLAG, NO_TILE, VERTICAL_FLAG } from './PackedResults';
 import { Result } from './Result';
 import { type ResultJson } from './ResultJson';
 import { Tile } from './Tile';
@@ -104,11 +106,85 @@ describe('Result', () => {
     });
   });
 
+  describe('fromPacked', () => {
+    const board = Board.fromStringArray(['     ', '     ', ' a c ', '     ', '     ']);
+    const packed: PackedResults = {
+      characters: ['a', 'b', 'ch'],
+      count: 3,
+      points: Float64Array.of(3, 7.5, 1),
+      positions: Uint16Array.of(1 | (2 << 5), 4 | (3 << 5) | VERTICAL_FLAG, 0),
+      tiles: Uint8Array.of(1, NO_TILE, 0 | BLANK_FLAG, 2, 2, 1 | BLANK_FLAG),
+      tilesPerResult: 2,
+    };
+    const json = [
+      createJson({ id: 0, points: 3, tiles: ['b'], x: 1, y: 2 }),
+      createJson({ blankIndices: [0], id: 1, isHorizontal: false, points: 7.5, tiles: ['a', 'ch'], x: 4, y: 3 }),
+      createJson({ blankIndices: [1], id: 2, points: 1, tiles: ['ch', 'b'], x: 0, y: 0 }),
+    ];
+
+    it('reads the same results as from json', () => {
+      const results = Result.fromPacked(packed, board, LOCALE);
+
+      expect(results.map((result) => result.toJson())).toStrictEqual(json);
+      expect(results.map(({ word }) => word)).toEqual(json.map((item) => Result.fromJson(item, board, LOCALE).word));
+    });
+
+    it('unpacks the results to the same json', () => {
+      expect(unpackResults(packed)).toStrictEqual(json);
+    });
+
+    it('reads no results from empty arrays', () => {
+      expect(Result.fromPacked({ ...packed, count: 0 }, board, LOCALE)).toEqual([]);
+    });
+  });
+
+  it('works out the placement once, when the cells are first read', () => {
+    const cells = [new Cell({ tile: new Tile({ character: 'a' }), x: 0, y: 0 })];
+    const source = {
+      countCollisions: () => 2,
+      hasCell: () => true,
+      readJson: () => createJson({ blankIndices: [1], tiles: ['a', 'e'], x: 3, y: 4 }),
+      readPlacement: mock(() => ({ cells, collisions: [] })),
+      readWord: () => 'ae',
+    };
+    const result = new Result({ id: 1, locale: LOCALE, points: 4, source });
+
+    expect([result.id, result.points, result.word, result.wordsCount]).toEqual([1, 4, 'ae', 3]);
+    expect([result.blanksCount, result.consonantsCount, result.tilesCount, result.vowelsCount]).toEqual([1, 0, 2, 1]);
+    expect(result.position).toEqual({ isHorizontal: true, x: 3, y: 4 });
+    expect(result.hasCell(3, 4)).toBe(true);
+    expect(source.readPlacement).not.toHaveBeenCalled();
+    expect(result.cells).toBe(cells);
+    expect(result.words).toEqual(['a']);
+    expect(source.readPlacement).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the same without cells as from them', () => {
+    const board = Board.fromStringArray(['a b  ', ' c d ', 'e   f', '  g  ', ' h  i']);
+
+    for (const isHorizontal of [true, false]) {
+      for (let start = 0; start < 25; ++start) {
+        const x = start % 5;
+        const y = Math.floor(start / 5);
+        const json = createJson({ blankIndices: [1], isHorizontal, tiles: ['b', 'ch', 'a'], x, y });
+        const result = Result.fromJson(json, board, LOCALE);
+
+        expect(result.word).toBe(result.cells.map(String).join(''));
+        expect(result.word).toBe(result.words[0]);
+        expect(result.wordsCount).toBe(result.words.length);
+        expect(result.position).toEqual({ isHorizontal, x: result.cells[0].x, y: result.cells[0].y });
+
+        const covered = board.rows.flat().filter((cell) => result.hasCell(cell.x, cell.y));
+        expect(covered.map(readPoint)).toEqual(result.cells.map(readPoint));
+      }
+    }
+  });
+
   describe('counts', () => {
     it('separates the cells of the word from the tiles placed for it', () => {
       const result = createResult(['     ', '     ', ' a c ', '     ', '     '], { tiles: ['b'], x: 1, y: 2 });
 
-      expect(result.length).toBe(3);
+      expect(result.cells).toHaveLength(3);
       expect(result.tilesCount).toBe(1);
       expect(result.tiles.map(String)).toEqual(['b']);
     });
@@ -117,7 +193,7 @@ describe('Result', () => {
       const result = createResult(EMPTY_ROWS, { tiles: ['ch', 'a'] });
 
       expect(result.word).toBe('cha');
-      expect(result.length).toBe(2);
+      expect(result.cells).toHaveLength(2);
       expect(result.tilesCount).toBe(2);
     });
 
@@ -184,44 +260,6 @@ describe('Result', () => {
 
       expect([english.consonantsCount, english.vowelsCount]).toEqual([0, 2]);
       expect([turkish.consonantsCount, turkish.vowelsCount]).toEqual([1, 1]);
-    });
-  });
-
-  describe('pointsRatio', () => {
-    it('divides the points by the tiles placed, not by the word length', () => {
-      const result = createResult(['     ', '     ', 'a    ', '     ', '     '], {
-        points: 10,
-        tiles: ['b', 'c', 'd', 'e'],
-        x: 0,
-        y: 2,
-      });
-
-      expect(result.length).toBe(5);
-      expect(result.pointsRatio).toBe(2.5);
-    });
-
-    it('counts a blank as a placed tile', () => {
-      expect(createResult(EMPTY_ROWS, { blankIndices: [1], points: 3, tiles: ['a', 'b'] }).pointsRatio).toBe(1.5);
-    });
-
-    it('is zero for a word worth nothing', () => {
-      expect(createResult(EMPTY_ROWS, { points: 0, tiles: ['a', 'b'] }).pointsRatio).toBe(0);
-    });
-  });
-
-  describe('direction', () => {
-    it('recognizes a horizontal word', () => {
-      const result = createResult(EMPTY_ROWS, { tiles: ['a', 'b'], x: 1, y: 2 });
-
-      expect(result.isHorizontal()).toBe(true);
-      expect(result.isVertical()).toBe(false);
-    });
-
-    it('recognizes a vertical word', () => {
-      const result = createResult(EMPTY_ROWS, { isHorizontal: false, tiles: ['a', 'b'], x: 1, y: 2 });
-
-      expect(result.isHorizontal()).toBe(false);
-      expect(result.isVertical()).toBe(true);
     });
   });
 
@@ -296,12 +334,17 @@ describe('Result', () => {
     expect(result.collisions).toEqual([collision]);
     expect(result.words).toEqual(['ab', 'bc']);
     expect(result.wordsCount).toBe(2);
-    expect(result.pointsRatio).toBe(4);
+    expect(result.position).toEqual({ isHorizontal: true, x: 0, y: 0 });
+    expect([result.hasCell(1, 0), result.hasCell(1, 1)]).toEqual([true, false]);
   });
 });
 
 function createResult(rows: string[], overrides: Partial<ResultJson>): Result {
   return Result.fromJson(createJson(overrides), Board.fromStringArray(rows), LOCALE);
+}
+
+function readPoint({ x, y }: Cell): string {
+  return `${x},${y}`;
 }
 
 function createJson(overrides: Partial<ResultJson>): ResultJson {

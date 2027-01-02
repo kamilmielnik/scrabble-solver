@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420" role="img" aria-label="Median solve() duration in TypeScript by number of blanks on the rack, for English (US), English (GB), Polish">
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    .axis { stroke: #c3c2b7; }
+    .grid { stroke: #e1e0d9; }
+    .group-label, .legend-label { fill: #52514e; font-size: 12px; }
+    .series-0 { fill: #2a78d6; }
+    .series-1 { fill: #eb6834; }
+    .series-2 { fill: #1baf7a; }
+    .subtitle { fill: #898781; font-size: 12px; }
+    .surface { fill: #fcfcfb; }
+    .tick-label { fill: #898781; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .title { fill: #0b0b0b; font-size: 15px; font-weight: 600; }
+    .value-label { fill: #52514e; font-size: 11px; }
+    @media (prefers-color-scheme: dark) {
+      .axis { stroke: #383835; }
+      .grid { stroke: #2c2c2a; }
+      .group-label, .legend-label, .value-label { fill: #c3c2b7; }
+      .series-0 { fill: #3987e5; }
+      .series-1 { fill: #d95926; }
+      .series-2 { fill: #199e70; }
+      .surface { fill: #1a1a19; }
+      .title { fill: #ffffff; }
+    }</style>
+  <rect class="surface" width="720" height="420" rx="8" />
+  <text class="title" x="24" y="32">solve() median duration in TypeScript</text>
+  <text class="subtitle" x="24" y="50">Scrabble, mid-game board, 7 tiles on the rack, letters replaced by blanks</text>
+  <rect class="series-0" x="24" y="63" width="10" height="10" rx="2" />
+  <text class="legend-label" x="40" y="73">English (US)</text>
+  <rect class="series-1" x="145" y="63" width="10" height="10" rx="2" />
+  <text class="legend-label" x="161" y="73">English (GB)</text>
+  <rect class="series-2" x="266" y="63" width="10" height="10" rx="2" />
+  <text class="legend-label" x="282" y="73">Polish</text>
+  <line class="axis" x1="56" y1="372" x2="696" y2="372" />
+  <text class="tick-label" text-anchor="end" x="48" y="376">0</text>
+  <line class="grid" x1="56" y1="316.8" x2="696" y2="316.8" />
+  <text class="tick-label" text-anchor="end" x="48" y="320.8">10ms</text>
+  <line class="grid" x1="56" y1="261.6" x2="696" y2="261.6" />
+  <text class="tick-label" text-anchor="end" x="48" y="265.6">20ms</text>
+  <line class="grid" x1="56" y1="206.4" x2="696" y2="206.4" />
+  <text class="tick-label" text-anchor="end" x="48" y="210.4">30ms</text>
+  <line class="grid" x1="56" y1="151.2" x2="696" y2="151.2" />
+  <text class="tick-label" text-anchor="end" x="48" y="155.2">40ms</text>
+  <line class="grid" x1="56" y1="96" x2="696" y2="96" />
+  <text class="tick-label" text-anchor="end" x="48" y="100">50ms</text>
+  <path class="series-0" d="M 106.67 372 L 106.67 358.61 Q 106.67 354.61 110.67 354.61 L 126.67 354.61 Q 130.67 354.61 130.67 358.61 L 130.67 372 Z" />
+  <text class="value-label" text-anchor="middle" x="118.67" y="348.61">3.1 ms</text>
+  <path class="series-1" d="M 150.67 372 L 150.67 365.07 Q 150.67 361.07 154.67 361.07 L 170.67 361.07 Q 174.67 361.07 174.67 365.07 L 174.67 372 Z" />
+  <text class="value-label" text-anchor="middle" x="162.67" y="355.07">2.0 ms</text>
+  <path class="series-2" d="M 194.67 372 L 194.67 364.79 Q 194.67 360.79 198.67 360.79 L 214.67 360.79 Q 218.67 360.79 218.67 364.79 L 218.67 372 Z" />
+  <text class="value-label" text-anchor="middle" x="206.67" y="354.79">2.0 ms</text>
+  <path class="series-0" d="M 320 372 L 320 322.07 Q 320 318.07 324 318.07 L 340 318.07 Q 344 318.07 344 322.07 L 344 372 Z" />
+  <text class="value-label" text-anchor="middle" x="332" y="312.07">9.8 ms</text>
+  <path class="series-1" d="M 364 372 L 364 314.07 Q 364 310.07 368 310.07 L 384 310.07 Q 388 310.07 388 314.07 L 388 372 Z" />
+  <text class="value-label" text-anchor="middle" x="376" y="304.07">11 ms</text>
+  <path class="series-2" d="M 408 372 L 408 318.21 Q 408 314.21 412 314.21 L 428 314.21 Q 432 314.21 432 318.21 L 432 372 Z" />
+  <text class="value-label" text-anchor="middle" x="420" y="308.21">10 ms</text>
+  <path class="series-0" d="M 533.33 372 L 533.33 239.27 Q 533.33 235.27 537.33 235.27 L 553.33 235.27 Q 557.33 235.27 557.33 239.27 L 557.33 372 Z" />
+  <text class="value-label" text-anchor="middle" x="545.33" y="229.27">25 ms</text>
+  <path class="series-1" d="M 577.33 372 L 577.33 188.15 Q 577.33 184.15 581.33 184.15 L 597.33 184.15 Q 601.33 184.15 601.33 188.15 L 601.33 372 Z" />
+  <text class="value-label" text-anchor="middle" x="589.33" y="178.15">34 ms</text>
+  <path class="series-2" d="M 621.33 372 L 621.33 149.07 Q 621.33 145.07 625.33 145.07 L 641.33 145.07 Q 645.33 145.07 645.33 149.07 L 645.33 372 Z" />
+  <text class="value-label" text-anchor="middle" x="633.33" y="139.07">41 ms</text>
+  <text class="group-label" text-anchor="middle" x="162.67" y="394">0 blanks</text>
+  <text class="group-label" text-anchor="middle" x="376" y="394">1 blank</text>
+  <text class="group-label" text-anchor="middle" x="589.33" y="394">2 blanks</text>
+</svg>

@@ -3,9 +3,9 @@
 import { Gaddag } from '@kamilmielnik/gaddag';
 import { getConfig } from '@scrabble-solver/configs';
 import { DiskCache } from '@scrabble-solver/dictionaries';
-import { Board, Cell, Game, Locale, Result, Tile } from '@scrabble-solver/types';
+import { Board, Cell, Game, Locale, Result, Tile, unpackResults } from '@scrabble-solver/types';
 
-import { solve } from './solve';
+import { solve, solvePacked } from './solve';
 
 import { solve as solveFromPackageEntry } from './index';
 
@@ -26,6 +26,13 @@ describe('solve', () => {
 
   it('is the function the package exports', () => {
     expect(solveFromPackageEntry).toBe(solve);
+  });
+
+  it('packs the same results', () => {
+    const board = Board.create(15, 15);
+    const tiles = [...generateTiles(['a', 't']), new Tile({ character: ' ', isBlank: true })];
+
+    expect(unpackResults(solvePacked(gaddag, config, board, tiles))).toEqual(solve(gaddag, config, board, tiles));
   });
 
   it('returns every legal move as json', () => {

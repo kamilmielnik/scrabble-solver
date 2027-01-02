@@ -1,4 +1,4 @@
-import { type Locale, type ResultJson } from '@scrabble-solver/types';
+import { type Locale, type PackedResults } from '@scrabble-solver/types';
 
 import { type SolveRequestPayload, type VerifiedWord, type VerifyRequestPayload } from '@/types';
 
@@ -13,7 +13,7 @@ export type SolverWorkerRequest =
   | { id: number; type: 'verify'; payload: VerifyRequestPayload };
 
 export type SolverWorkerResponse =
-  | { id: number; outcome: 'answered'; data: ResultJson[] | VerifyResult }
+  | { id: number; outcome: 'answered'; data: PackedResults | VerifyResult }
   /** The server would answer 400 too - the caller fails with its message instead of asking it. */
   | { id: number; outcome: 'rejected'; message: string }
   /** A newer solve replaced this one - the newer answer is the one worth waiting for. */

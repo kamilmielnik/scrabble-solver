@@ -1,16 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { formatDuration, formatInteger, getMeasurement, median, unique } from './lib';
+import { formatDuration, formatInteger, getChartFilename, getMeasurement, median, unique } from './lib';
 import { MEASURED_RUNS, WARMUP_RUNS } from './runBenchmarks';
-import { type Measurement } from './types';
+import { type EngineMeasurements, type Measurement } from './types';
 
 const README_PATH = path.join(import.meta.dir, '..', 'README.md');
 
 const START_MARKER = '<!-- benchmark-results:start -->';
 const END_MARKER = '<!-- benchmark-results:end -->';
 
-export const updateReadme = (measurements: Measurement[]): void => {
+export const updateReadme = (results: EngineMeasurements[]): void => {
   const readme = fs.readFileSync(README_PATH, 'utf-8');
   const startIndex = readme.indexOf(START_MARKER);
   const endIndex = readme.indexOf(END_MARKER);
@@ -21,16 +21,18 @@ export const updateReadme = (measurements: Measurement[]): void => {
 
   const prefix = readme.slice(0, startIndex + START_MARKER.length);
   const suffix = readme.slice(endIndex);
-  fs.writeFileSync(README_PATH, `${prefix}\n\n${generateResults(measurements)}\n\n${suffix}`);
+  fs.writeFileSync(README_PATH, `${prefix}\n\n${generateResults(results)}\n\n${suffix}`);
 };
 
-const generateResults = (measurements: Measurement[]): string => {
-  return [
-    '![Median solve() duration grouped by number of blanks on the rack](benchmarks/results/chart.svg)',
-    generateTable(measurements),
-    generateFootnote(),
-  ].join('\n\n');
+const generateResults = (results: EngineMeasurements[]): string => {
+  return [...results.flatMap(generateEngineResults), generateFootnote()].join('\n\n');
 };
+
+const generateEngineResults = ({ engine, measurements }: EngineMeasurements): string[] => [
+  `### ${engine}`,
+  `![Median solve() duration in ${engine} grouped by number of blanks on the rack](benchmarks/results/${getChartFilename(engine)})`,
+  generateTable(measurements),
+];
 
 const generateTable = (measurements: Measurement[]): string => {
   const blanksCounts = unique(measurements.map((measurement) => measurement.blanksCount)).sort((a, b) => a - b);
