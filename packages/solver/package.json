@@ -1,6 +1,6 @@
 {
   "name": "@scrabble-solver/solver",
-  "version": "2.19.4",
+  "version": "2.19.5",
   "description": "Scrabble move-generation engine: anchor-based GADDAG search that finds and scores every legal move for a given board, rack, and game config.",
   "keywords": [
     "scrabble",
@@ -38,12 +38,12 @@
   },
   "dependencies": {
     "@kamilmielnik/gaddag": "5.1.0",
-    "@scrabble-solver/constants": "2.19.4",
-    "@scrabble-solver/types": "2.19.4"
+    "@scrabble-solver/constants": "2.19.5",
+    "@scrabble-solver/types": "2.19.5"
   },
   "devDependencies": {
-    "@scrabble-solver/configs": "2.19.4",
-    "@scrabble-solver/dictionaries": "2.19.4",
+    "@scrabble-solver/configs": "2.19.5",
+    "@scrabble-solver/dictionaries": "2.19.5",
     "assemblyscript": "0.28.22"
   }
 }
