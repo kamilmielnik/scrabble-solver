@@ -22,6 +22,9 @@ declare const self: DedicatedWorkerGlobalScope;
  */
 let latestSolveId = 0;
 
+/** The latest solve that had a dictionary here. Without one, the server solves instead. */
+let latestLocalSolveId = 0;
+
 self.addEventListener('message', ({ data }: MessageEvent<SolverWorkerRequest>) => {
   if (data.type === 'solve') {
     latestSolveId = data.id;
@@ -50,6 +53,7 @@ async function handleSolve(id: number, payload: SolveRequestPayload): Promise<So
     return { id, outcome: 'unavailable' };
   }
 
+  latestLocalSolveId = id;
   await yieldToQueuedMessages();
 
   if (latestSolveId !== id) {
@@ -97,7 +101,7 @@ async function handleVerify(
  * (e.g. offline) - a previously cached dictionary can still be deserialized.
  */
 async function prefetchDictionary(locale: Locale): Promise<void> {
-  const previousSolveId = latestSolveId;
+  const previousLocalSolveId = latestLocalSolveId;
 
   try {
     await revalidateDictionary(locale);
@@ -108,8 +112,12 @@ async function prefetchDictionary(locale: Locale): Promise<void> {
   const gaddag = await getGaddag(locale);
 
   if (gaddag) {
-    // A solve that came in the meantime warms up the solver by itself, and must not wait.
-    await warmUpSolver(gaddag, locale, () => latestSolveId === previousSolveId);
+    const previousSolveId = latestSolveId;
+
+    // A solve that runs here warms up the solver by itself, and must not wait.
+    await warmUpSolver(gaddag, locale, () => {
+      return latestSolveId === previousSolveId && latestLocalSolveId === previousLocalSolveId;
+    });
   }
 }
 

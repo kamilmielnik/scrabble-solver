@@ -272,6 +272,40 @@ describe('prefetch', () => {
     await waitForResponse(id);
   });
 
+  it('warms up the solver after a solve that had no dictionary', async () => {
+    const { promise, resolve } = createDeferred<void>();
+    revalidateDictionary.mockImplementation(() => promise);
+    getGaddag.mockImplementation(() => Promise.resolve(undefined));
+    dispatch({ id: ++nextId, locale: Locale.PL_PL, type: 'prefetch' });
+
+    const id = ++nextId;
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+    expect(await waitForResponse(id)).toEqual({ id, outcome: 'unavailable' });
+
+    getGaddag.mockImplementation(() => Promise.resolve(gaddag));
+    resolve();
+    await flushMicrotasks();
+
+    const [, , shouldContinue] = warmUpSolver.mock.calls[0];
+    expect(shouldContinue()).toBe(true);
+  });
+
+  it('lets a solve that waits for the same dictionary go before warming up', async () => {
+    const { promise, resolve } = createDeferred<Gaddag | undefined>();
+    getGaddag.mockImplementation(() => promise);
+    dispatch({ id: ++nextId, locale: Locale.PL_PL, type: 'prefetch' });
+    await flushMicrotasks();
+
+    const id = ++nextId;
+    dispatch({ id, payload: solvePayload, type: 'solve' });
+    resolve(gaddag);
+    await flushMicrotasks();
+
+    const [, , shouldContinue] = warmUpSolver.mock.calls[0];
+    expect(shouldContinue()).toBe(false);
+    await waitForResponse(id);
+  });
+
   it('does not warm up the solver without a dictionary', async () => {
     getGaddag.mockImplementation(() => Promise.resolve(undefined));
 
