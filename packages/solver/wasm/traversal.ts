@@ -39,7 +39,7 @@ export const REQUIRED_POINTS: usize = LETTER_MULTIPLIERS + 4 * CELLS;
 export const WORD_MULTIPLIERS: usize = REQUIRED_POINTS + 4 * CELLS;
 /** i32, indices of cells that do not depend on the direction. */
 export const GLOBAL_CELLS: usize = WORD_MULTIPLIERS + 4 * CELLS;
-/** i32, numbers of tiles on the rack. */
+/** i32, numbers of tiles on the rack. Negative ones tell how many blanks stand for the tile. */
 export const RACK_COUNTS: usize = GLOBAL_CELLS + 4 * CELLS;
 /** i32 */
 export const TILE_POINTS: usize = RACK_COUNTS + 4 * LETTERS;
@@ -53,9 +53,18 @@ export const ANCHORS: usize = CELL_TILES + CELLS;
 export const HAS_CROSS: usize = ANCHORS + CELLS;
 
 const PLACED_TILES: usize = HAS_CROSS + CELLS;
-const PLACED_BLANKS: usize = PLACED_TILES + MAX_LINE_LENGTH;
-const SEEN_SINGLE_TILES: usize = PLACED_BLANKS + MAX_LINE_LENGTH;
-const SEEN_SINGLE_TILES_SIZE: usize = 2 * LETTERS * CELLS;
+/** u8, codes of placed tiles of the recorded word, then `NO_TILE`. Tiles that the rack never had are blanks. */
+const WORD_CODES: usize = PLACED_TILES + MAX_LINE_LENGTH;
+/** u8, tiles of the recorded word that can be either from the rack or blanks. */
+const CHOICE_TILES: usize = WORD_CODES + MAX_LINE_LENGTH;
+/** u8, their indices in `WORD_CODES`. */
+const CHOICE_INDICES: usize = CHOICE_TILES + MAX_LINE_LENGTH;
+/** f64, how many more points the word gets with a blank in place of each of them. */
+const CHOICE_DIFFERENCES: usize = CHOICE_INDICES + MAX_LINE_LENGTH;
+/** f64, the same, but only in the perpendicular word. */
+const CHOICE_CROSS_DIFFERENCES: usize = CHOICE_DIFFERENCES + 8 * MAX_LINE_LENGTH;
+const SEEN_SINGLE_TILES: usize = CHOICE_CROSS_DIFFERENCES + 8 * MAX_LINE_LENGTH;
+const SEEN_SINGLE_TILES_SIZE: usize = LETTERS * CELLS;
 
 /** Moves found since the last flush. */
 export const MOVES_CAPACITY: i32 = 2048;
@@ -94,6 +103,8 @@ let rootRef: i32 = 0;
 
 let rackBlanks: i32 = 0;
 let rackLetters: u64 = 0;
+/** Tiles that the rack has at the start, as bits. */
+let rackTiles: u64 = 0;
 let rackTotal: i32 = 0;
 let rackSize: i32 = 0;
 let blankScore: f64 = 0;
@@ -110,6 +121,10 @@ let anchorRightOpen: bool = false;
 let limit: i32 = 0;
 let leftMost: i32 = 0;
 let movesCount: i32 = 0;
+
+/** How many tiles are in `CHOICE_TILES`. */
+let choicesCount: i32 = 0;
+let wordSpan: u16 = 0;
 
 /** Reads the moves found since the last call. */
 declare function flush(count: i32): void;
@@ -139,6 +154,12 @@ export function start(
   bingoMultiplier = multiplierOfBingo;
   tilesPerMove = tiles;
   movesCount = 0;
+  rackTiles = 0;
+
+  for (let tile = 0; tile < <i32>LETTERS; ++tile) {
+    rackTiles |= load<i32>(RACK_COUNTS + ((<usize>tile) << 2)) > 0 ? (<u64>1) << tile : 0;
+  }
+
   memory.fill(SEEN_SINGLE_TILES, 0, SEEN_SINGLE_TILES_SIZE);
 }
 
@@ -183,7 +204,7 @@ function generateLeft(position: i32, ref: i32, letters: u64, blanksLeft: i32, ti
     const nextRef = readTile(ref, position, true);
 
     if (nextRef != 0) {
-      recordLeftIfWord(nextRef, position, tilesLeft);
+      recordLeftIfWord(nextRef, position, blanksLeft, tilesLeft);
       generateLeft(position - 1, nextRef, letters, blanksLeft, tilesLeft);
     }
 
@@ -215,7 +236,7 @@ function generateRight(position: i32, ref: i32, letters: u64, blanksLeft: i32, t
     const nextRef = readTile(ref, position, false);
 
     if (nextRef != 0) {
-      recordRightIfWord(nextRef, position, tilesLeft);
+      recordRightIfWord(nextRef, position, blanksLeft, tilesLeft);
       generateRight(position + 1, nextRef, letters, blanksLeft, tilesLeft);
     }
 
@@ -273,7 +294,7 @@ function placeTilesLedBy(
   for (let index = <usize>load<u8>(starts); index < end; ++index) {
     const tile = <i32>load<u8>(tiles + index);
 
-    if ((mask & ((<u64>1) << tile)) == 0 || (blanksLeft == 0 && load<i32>(RACK_COUNTS + ((<usize>tile) << 2)) == 0)) {
+    if ((mask & ((<u64>1) << tile)) == 0 || (blanksLeft == 0 && load<i32>(RACK_COUNTS + ((<usize>tile) << 2)) <= 0)) {
       continue;
     }
 
@@ -286,7 +307,10 @@ function placeTilesLedBy(
   }
 }
 
-/** Places the tile from the rack, and then a blank in its place. The rack runs out of `onlyLetter` with the last one. */
+/**
+ * Places the tile from the rack, or a blank when there is none left. `spell` finds the other ways to use blanks, so that
+ * the traversal goes through every word once. The rack runs out of `onlyLetter` with the last tile.
+ */
 function placeTile(
   tile: i32,
   onlyLetter: u64,
@@ -299,46 +323,37 @@ function placeTile(
 ): void {
   const rackCount = RACK_COUNTS + ((<usize>tile) << 2);
   const count = load<i32>(rackCount);
+  const nextLetters = count == 1 ? letters & ~onlyLetter : letters;
+  const nextBlanksLeft = count > 0 ? blanksLeft : blanksLeft - 1;
   store<u8>(PLACED_TILES + position, <u8>tile);
-
-  if (count > 0) {
-    store<u8>(PLACED_BLANKS + position, 0);
-    store<i32>(rackCount, count - 1);
-    inline.always(
-      afterPlacement(position, ref, leftward, count == 1 ? letters & ~onlyLetter : letters, blanksLeft, tilesLeft - 1),
-    );
-    store<i32>(rackCount, count);
-  }
-
-  if (blanksLeft > 0) {
-    store<u8>(PLACED_BLANKS + position, 1);
-    inline.always(afterPlacement(position, ref, leftward, letters, blanksLeft - 1, tilesLeft - 1));
-  }
+  store<i32>(rackCount, count - 1);
+  inline.always(afterPlacement(position, ref, leftward, nextLetters, nextBlanksLeft, tilesLeft - 1));
+  store<i32>(rackCount, count);
 }
 
 function afterPlacement(position: i32, ref: i32, leftward: bool, letters: u64, blanksLeft: i32, tilesLeft: i32): void {
   if (leftward) {
-    recordLeftIfWord(ref, position, tilesLeft);
+    recordLeftIfWord(ref, position, blanksLeft, tilesLeft);
     generateLeft(position - 1, ref, letters, blanksLeft, tilesLeft);
   } else {
-    recordRightIfWord(ref, position, tilesLeft);
+    recordRightIfWord(ref, position, blanksLeft, tilesLeft);
     generateRight(position + 1, ref, letters, blanksLeft, tilesLeft);
   }
 }
 
-function recordLeftIfWord(ref: i32, position: i32, tilesLeft: i32): void {
+function recordLeftIfWord(ref: i32, position: i32, blanksLeft: i32, tilesLeft: i32): void {
   if ((ref & 1) != 0 && anchorRightOpen && position < anchorPosition && isOpen(position - 1)) {
-    record(position, anchorPosition, rackTotal - tilesLeft);
+    record(position, anchorPosition, blanksLeft, rackTotal - tilesLeft);
   }
 }
 
-function recordRightIfWord(ref: i32, position: i32, tilesLeft: i32): void {
+function recordRightIfWord(ref: i32, position: i32, blanksLeft: i32, tilesLeft: i32): void {
   if ((ref & 1) != 0 && isOpen(position + 1)) {
-    record(leftMost, position, rackTotal - tilesLeft);
+    record(leftMost, position, blanksLeft, rackTotal - tilesLeft);
   }
 }
 
-function record(startPosition: i32, endPosition: i32, placedCount: i32): void {
+function record(startPosition: i32, endPosition: i32, blanksLeft: i32, placedCount: i32): void {
   if (HAS_DIGRAPHS && spansDigraph(startPosition, endPosition)) {
     return;
   }
@@ -350,8 +365,8 @@ function record(startPosition: i32, endPosition: i32, placedCount: i32): void {
   let mainScore: f64 = 0;
   let wordMultiplier: f64 = 1;
   let collisionsScore: f64 = 0;
-  let tile = MOVE_TILES + <usize>movesCount * tilesPerMove;
-  const tilesEnd = tile + tilesPerMove;
+  let index = 0;
+  choicesCount = 0;
 
   for (let position = startPosition; position <= endPosition; ++position) {
     const cell = <usize>(lineBase + position);
@@ -363,39 +378,121 @@ function record(startPosition: i32, endPosition: i32, placedCount: i32): void {
     }
 
     const placedTile = <usize>load<u8>(PLACED_TILES + position);
-    const isBlank = load<u8>(PLACED_BLANKS + position) != 0;
+    const isOnRack = ((rackTiles >>> placedTile) & 1) != 0;
     const points = load<i32>(TILE_POINTS + (placedTile << 2));
     const requiredPoints = load<i32>(REQUIRED_POINTS + cell4);
     const isMultiplied = requiredPoints == -1 || requiredPoints == points;
-    const tileScore = (isBlank ? blankScore : <f64>points) * (isMultiplied ? load<i32>(LETTER_MULTIPLIERS + cell4) : 1);
+    const letterMultiplier = <f64>(isMultiplied ? load<i32>(LETTER_MULTIPLIERS + cell4) : 1);
+    const tileScore = (isOnRack ? <f64>points : blankScore) * letterMultiplier;
     const cellWordMultiplier = <f64>load<i32>(WORD_MULTIPLIERS + cell4);
+    const hasCross = load<u8>(HAS_CROSS + cell) != 0;
     const code = load<u8>(TILE_CODES + placedTile);
 
     mainScore += tileScore;
     wordMultiplier *= cellWordMultiplier;
-    store<u8>(tile++, isBlank ? code | BLANK_FLAG : code);
+    store<u8>(WORD_CODES + index, isOnRack ? code : code | BLANK_FLAG);
 
-    if (load<u8>(HAS_CROSS + cell) != 0) {
+    if (hasCross) {
       collisionsScore += (load<i32>(CROSS_SCORES + cell4) + tileScore) * cellWordMultiplier;
     }
+
+    if (isOnRack && rackBlanks > 0) {
+      const difference = (blankScore - <f64>points) * letterMultiplier;
+      store<u8>(CHOICE_TILES + choicesCount, <u8>placedTile);
+      store<u8>(CHOICE_INDICES + choicesCount, <u8>index);
+      store<f64>(CHOICE_DIFFERENCES + ((<usize>choicesCount) << 3), difference);
+      store<f64>(
+        CHOICE_CROSS_DIFFERENCES + ((<usize>choicesCount) << 3),
+        hasCross ? difference * cellWordMultiplier : 0,
+      );
+      ++choicesCount;
+    }
+
+    ++index;
   }
 
-  while (tile < tilesEnd) {
-    store<u8>(tile++, NO_TILE);
+  for (; index < tilesPerMove; ++index) {
+    store<u8>(WORD_CODES + index, NO_TILE);
   }
 
   const isBingo = placedCount == rackSize;
-  const points = mainScore * wordMultiplier * (isBingo ? bingoMultiplier : 1) + collisionsScore;
-  store<f64>(MOVE_POINTS + ((<usize>movesCount) << 3), isBingo ? points + bingoScore : points);
-  store<u16>(
-    MOVE_SPANS + ((<usize>movesCount) << 1),
-    <u16>(directionFlag | (line << 10) | (startPosition << 5) | endPosition),
-  );
+  const mainMultiplier = wordMultiplier * (isBingo ? bingoMultiplier : 1);
+  const points = mainScore * mainMultiplier + collisionsScore + (isBingo ? bingoScore : 0);
+  wordSpan = <u16>(directionFlag | (line << 10) | (startPosition << 5) | endPosition);
+
+  for (let choice: usize = 0; choice < <usize>choicesCount; ++choice) {
+    const difference = CHOICE_DIFFERENCES + (choice << 3);
+    const crossDifference = load<f64>(CHOICE_CROSS_DIFFERENCES + (choice << 3));
+    store<f64>(difference, load<f64>(difference) * mainMultiplier + crossDifference);
+  }
+
+  spell(0, blanksLeft, points, 0);
+}
+
+/**
+ * Emits every way to spell the word, starting from the given one of `CHOICE_TILES`. Blanks have to stand for the tiles
+ * that the rack has too few of, and `blanksLeft` more of them can stand for any others. `blanks` are the indices of
+ * these tiles, as bits.
+ */
+function spell(start: i32, blanksLeft: i32, points: f64, blanks: u32): void {
+  for (let choice = start; choice < choicesCount; ++choice) {
+    const tile = load<u8>(CHOICE_TILES + choice);
+    const rackCount = RACK_COUNTS + ((<usize>tile) << 2);
+    const count = load<i32>(rackCount);
+
+    if (count >= 0 && blanksLeft == 0) {
+      continue;
+    }
+
+    const blankPoints = points + load<f64>(CHOICE_DIFFERENCES + ((<usize>choice) << 3));
+    const nextBlanks = blanks | ((<u32>1) << load<u8>(CHOICE_INDICES + choice));
+
+    if (count >= 0 || count + countChoices(tile, choice) > 0) {
+      store<i32>(rackCount, count + 1);
+      spell(choice + 1, count < 0 ? blanksLeft : blanksLeft - 1, blankPoints, nextBlanks);
+      store<i32>(rackCount, count);
+    } else {
+      // Only blanks are left for this tile and all the same ones that follow.
+      points = blankPoints;
+      blanks = nextBlanks;
+    }
+  }
+
+  emit(points, blanks);
+}
+
+/** Counts the same tiles among `CHOICE_TILES`, starting from the given one. */
+function countChoices(tile: u8, start: i32): i32 {
+  let count = 0;
+
+  for (let choice = start; choice < choicesCount; ++choice) {
+    count += load<u8>(CHOICE_TILES + choice) == tile ? 1 : 0;
+  }
+
+  return count;
+}
+
+function emit(points: f64, blanks: u32): void {
+  store<f64>(MOVE_POINTS + ((<usize>movesCount) << 3), points);
+  store<u16>(MOVE_SPANS + ((<usize>movesCount) << 1), wordSpan);
+  const tiles = MOVE_TILES + <usize>movesCount * tilesPerMove;
+
+  // The last 8 tiles can reach into the next move, which comes later.
+  for (let index = 0; index < tilesPerMove; index += 8) {
+    store<u64>(tiles + index, load<u64>(WORD_CODES + index) | getBlankFlags((blanks >>> index) & 255));
+  }
+
   ++movesCount;
 
   if (movesCount == MOVES_CAPACITY) {
     flushMoves();
   }
+}
+
+/** Turns 8 bits into 8 bytes, each with `BLANK_FLAG` or 0. */
+function getBlankFlags(blanks: u32): u64 {
+  const bits = (<u64>blanks * 0x0101010101010101) & 0x8040201008040201;
+  return (bits + 0x7f7f7f7f7f7f7f7f) & 0x8080808080808080;
 }
 
 function spansDigraph(startPosition: i32, endPosition: i32): bool {
@@ -447,7 +544,7 @@ function wasSeen(startPosition: i32): bool {
 
   const cell = <usize>load<i32>(GLOBAL_CELLS + ((<usize>(lineBase + position)) << 2));
   const tile = <usize>load<u8>(PLACED_TILES + position);
-  const key = SEEN_SINGLE_TILES + 2 * (cell * LETTERS + tile) + load<u8>(PLACED_BLANKS + position);
+  const key = SEEN_SINGLE_TILES + cell * LETTERS + tile;
   const seen = load<u8>(key) != 0;
   store<u8>(key, 1);
   return seen;

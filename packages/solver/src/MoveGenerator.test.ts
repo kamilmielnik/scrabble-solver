@@ -1267,6 +1267,27 @@ describe('MoveGenerator - equivalence with a brute-force reference solver', () =
     expect(results.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    [['e', 'e', 'd']],
+    [['e', 'e', 'd', BLANK_CHARACTER]],
+    [['e', 'd', 'd', BLANK_CHARACTER, BLANK_CHARACTER]],
+    [['d', 'e', BLANK_CHARACTER, BLANK_CHARACTER, BLANK_CHARACTER]],
+    [['e', BLANK_CHARACTER, BLANK_CHARACTER, BLANK_CHARACTER, BLANK_CHARACTER]],
+    [Array<string>(7).fill(BLANK_CHARACTER)],
+  ])('matches with every way to use blanks for repeated letters of %j', (rack) => {
+    const bonusConfig = createConfig(tiles, {
+      bingo: { multiplier: 2 },
+      blankScore: 1,
+      bonuses: [
+        { multiplier: 3, type: BONUS_CHARACTER, x: 2, y: 1 },
+        { multiplier: 2, type: BONUS_WORD, x: 2, y: 3 },
+      ],
+      rackSize: 4,
+    });
+    const results = expectMatchesReference(gaddag, bonusConfig, createBoard(5, 5, cluster()), rack);
+    expect(results.length).toBeGreaterThan(0);
+  });
+
   it('matches on a rectangular board', () => {
     const board = createBoard(7, 5, [
       [3, 2, 'a'],

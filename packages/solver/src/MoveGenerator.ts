@@ -81,8 +81,10 @@ export class MoveGenerator {
   private readonly alphaTailLeft: Int32Array[];
   private readonly alphaTailRight: Int32Array[];
 
-  // Rack.
+  // Rack. Negative counts tell how many blanks stand for the tile.
   private readonly rackCounts: Int32Array;
+  /** Whether the rack has each tile at the start. */
+  private readonly isOnRack: Uint8Array;
   private blanksLeft = 0;
   private rackTotal = 0;
   /** The letters that lead a tile left on the rack, or more of them when tiles of several letters share one. */
@@ -137,12 +139,25 @@ export class MoveGenerator {
 
   // Placement stack (indexed by position within the current line).
   private readonly placedAt: Int32Array;
-  private readonly placedBlankAt: Uint8Array;
   private placedCount = 0;
+
+  // The recorded word. Codes of its placed tiles have blanks for those that the rack never had.
+  private readonly wordCodes: Uint8Array;
+  private wordLength = 0;
+  private wordSpan = 0;
+
+  // Its tiles that can be either from the rack or blanks: their indices among the placed ones, and how many more points
+  // the word gets with a blank in place of each of them.
+  private readonly choiceAlphas: Uint8Array;
+  private readonly choiceIndices: Uint8Array;
+  private readonly choiceDifferences: Float64Array;
+  private readonly choiceCrossDifferences: Float64Array;
+  private choicesCount = 0;
 
   private readonly hasDigraphs: boolean;
   private readonly spanCharacters: string[] = [];
   private readonly blankScore: number;
+  private readonly blanksCount: number;
   private readonly rackSize: number;
 
   // Single-tile placements are the only ones both passes can emit; multi-tile
@@ -261,6 +276,8 @@ export class MoveGenerator {
       }
     }
 
+    this.blanksCount = this.blanksLeft;
+    this.isOnRack = Uint8Array.from(this.rackCounts, (count) => (count > 0 ? 1 : 0));
     this.alphaOnlyLetter = Uint8Array.from(this.alphaLetters, (letters, alpha) => {
       const isShared = this.alphaLetters.some((others, other) => other !== alpha && others.includes(letters[0]));
       return letters.length === 1 && letters[0] > 0 && !isShared ? letters[0] : 0;
@@ -359,7 +376,11 @@ export class MoveGenerator {
     this.hasCross = new Uint8Array(this.cellsCount);
     const maxLineLength = Math.max(this.width, this.height);
     this.placedAt = new Int32Array(maxLineLength).fill(-1);
-    this.placedBlankAt = new Uint8Array(maxLineLength);
+    this.wordCodes = new Uint8Array(maxLineLength);
+    this.choiceAlphas = new Uint8Array(maxLineLength);
+    this.choiceIndices = new Uint8Array(maxLineLength);
+    this.choiceDifferences = new Float64Array(maxLineLength);
+    this.choiceCrossDifferences = new Float64Array(maxLineLength);
     this.moves = new MoveBuffer(Math.min(this.rackTotal, maxLineLength));
     this.hasOnlySingleLetters = this.areAllLettersSingle();
     this.wasmCharacters = [];
@@ -874,8 +895,9 @@ export class MoveGenerator {
   }
 
   /**
-   * Tries every rack tile (and blank interpretation) at an empty cell,
-   * recursing further. Iterates the state's arcs instead of the alphabet:
+   * Tries every rack tile at an empty cell, recursing further. Blanks stand only
+   * for tiles that the rack has run out of: {@link spell} finds the other ways
+   * to use them, so every word is visited once. Iterates the state's arcs instead of the alphabet:
    * deep GADDAG states have very few arcs, so this is much cheaper than
    * probing every letter.
    */
@@ -913,9 +935,8 @@ export class MoveGenerator {
 
         for (let alphaIndex = alphaStart[letter]; alphaIndex < alphasEnd; ++alphaIndex) {
           const alpha = alphaList[alphaIndex];
-          const hasTile = this.rackCounts[alpha] > 0;
 
-          if (!hasTile && !hasBlank) {
+          if (this.rackCounts[alpha] <= 0 && !hasBlank) {
             continue;
           }
 
@@ -931,21 +952,12 @@ export class MoveGenerator {
             continue;
           }
 
-          if (hasTile) {
-            this.takeFromRack(alpha);
-            this.pushPlacement(position, alpha, false);
-            this.afterPlacement(position, nextRef, leftward);
-            this.popPlacement(position);
-            this.returnToRack(alpha);
-          }
-
-          if (hasBlank) {
-            --this.blanksLeft;
-            this.pushPlacement(position, alpha, true);
-            this.afterPlacement(position, nextRef, leftward);
-            this.popPlacement(position);
-            ++this.blanksLeft;
-          }
+          this.takeFromRack(alpha);
+          this.placedAt[position] = alpha;
+          ++this.placedCount;
+          this.afterPlacement(position, nextRef, leftward);
+          --this.placedCount;
+          this.returnToRack(alpha);
         }
       }
 
@@ -961,7 +973,9 @@ export class MoveGenerator {
     const letter = this.alphaOnlyLetter[alpha];
     --this.rackCounts[alpha];
 
-    if (this.rackCounts[alpha] === 0 && letter !== 0) {
+    if (this.rackCounts[alpha] < 0) {
+      --this.blanksLeft;
+    } else if (this.rackCounts[alpha] === 0 && letter !== 0) {
       // Shifts only use the lowest 5 bits of the letter.
       this.rackLettersLo &= letter < 32 ? ~(1 << letter) : -1;
       this.rackLettersHi &= letter < 32 ? -1 : ~(1 << letter);
@@ -972,7 +986,9 @@ export class MoveGenerator {
     const letter = this.alphaOnlyLetter[alpha];
     ++this.rackCounts[alpha];
 
-    if (letter !== 0) {
+    if (this.rackCounts[alpha] <= 0) {
+      ++this.blanksLeft;
+    } else if (letter !== 0) {
       this.addRackLetter(letter);
     }
   }
@@ -980,17 +996,6 @@ export class MoveGenerator {
   private addRackLetter(letter: number): void {
     this.rackLettersLo |= letter < 32 ? 1 << letter : 0;
     this.rackLettersHi |= letter < 32 ? 0 : 1 << letter;
-  }
-
-  private pushPlacement(position: number, alpha: number, isBlank: boolean): void {
-    this.placedAt[position] = alpha;
-    this.placedBlankAt[position] = isBlank ? 1 : 0;
-    ++this.placedCount;
-  }
-
-  private popPlacement(position: number): void {
-    this.placedAt[position] = -1;
-    --this.placedCount;
   }
 
   private afterPlacement(position: number, ref: number, leftward: boolean): void {
@@ -1031,10 +1036,7 @@ export class MoveGenerator {
         ++placedPosition;
       }
 
-      const key =
-        this.passGlobal[lineBase + placedPosition] * 128 +
-        this.placedAt[placedPosition] * 2 +
-        this.placedBlankAt[placedPosition];
+      const key = this.passGlobal[lineBase + placedPosition] * MAX_ALPHABET_SIZE + this.placedAt[placedPosition];
 
       if (this.seenSingleTiles.has(key)) {
         return;
@@ -1043,14 +1045,11 @@ export class MoveGenerator {
       this.seenSingleTiles.add(key);
     }
 
-    const { moves } = this;
-    moves.reserve(1);
-
-    // Score and emit the move in a single pass.
     let mainScore = 0;
     let wordMultiplier = 1;
     let collisionsScore = 0;
-    let tileIndex = moves.count * moves.tilesPerMove;
+    this.wordLength = 0;
+    this.choicesCount = 0;
 
     for (let position = startPosition; position <= endPosition; ++position) {
       const passIndex = lineBase + position;
@@ -1062,46 +1061,107 @@ export class MoveGenerator {
 
       const globalIndex = this.passGlobal[passIndex];
       const alpha = this.placedAt[position];
-      const isBlank = this.placedBlankAt[position] === 1;
-      const tileScore = isBlank ? this.blankScore : this.alphaPoints[alpha];
-      let characterMultiplier = 1;
-      let cellWordMultiplier = 1;
+      const isOnRack = this.isOnRack[alpha] === 1;
+      const points = this.alphaPoints[alpha];
       const bonusType = this.bonusType[globalIndex];
+      const requirement = this.bonusReq[globalIndex];
+      const isMultiplied = bonusType === 1 && (requirement === -1 || requirement === points);
+      const characterMultiplier = isMultiplied ? this.bonusMult[globalIndex] : 1;
+      const cellWordMultiplier = bonusType === 2 ? this.bonusMult[globalIndex] : 1;
+      const tileScore = (isOnRack ? points : this.blankScore) * characterMultiplier;
+      const hasCross = this.hasCross[passIndex] === 1;
 
-      if (bonusType === 1) {
-        const requirement = this.bonusReq[globalIndex];
-
-        if (requirement === -1 || requirement === this.alphaPoints[alpha]) {
-          characterMultiplier = this.bonusMult[globalIndex];
-        }
-      } else if (bonusType === 2) {
-        cellWordMultiplier = this.bonusMult[globalIndex];
-      }
-
-      mainScore += tileScore * characterMultiplier;
+      mainScore += tileScore;
       wordMultiplier *= cellWordMultiplier;
 
-      moves.tiles[tileIndex++] = isBlank ? alpha | BLANK_FLAG : alpha;
+      if (hasCross) {
+        collisionsScore += (this.crossBase[passIndex] + tileScore) * cellWordMultiplier;
+      }
 
-      if (this.hasCross[passIndex] === 1) {
-        collisionsScore += (this.crossBase[passIndex] + tileScore * characterMultiplier) * cellWordMultiplier;
+      if (isOnRack && this.blanksCount > 0) {
+        const difference = (this.blankScore - points) * characterMultiplier;
+        this.choiceAlphas[this.choicesCount] = alpha;
+        this.choiceIndices[this.choicesCount] = this.wordLength;
+        this.choiceDifferences[this.choicesCount] = difference;
+        this.choiceCrossDifferences[this.choicesCount] = hasCross ? difference * cellWordMultiplier : 0;
+        ++this.choicesCount;
+      }
+
+      this.wordCodes[this.wordLength++] = isOnRack ? alpha : alpha | BLANK_FLAG;
+    }
+
+    const { bingo } = this.config;
+    const isBingo = this.placedCount === this.rackSize;
+    const mainMultiplier = wordMultiplier * (isBingo && isMultiplierBingo(bingo) ? bingo.multiplier : 1);
+    const points = mainScore * mainMultiplier + collisionsScore + (isBingo && isScoreBingo(bingo) ? bingo.score : 0);
+    this.wordSpan = encodeSpan(this.isHorizontal, this.line, startPosition, endPosition);
+
+    for (let choice = 0; choice < this.choicesCount; ++choice) {
+      this.choiceDifferences[choice] =
+        this.choiceDifferences[choice] * mainMultiplier + this.choiceCrossDifferences[choice];
+    }
+
+    this.spell(0, this.blanksLeft, points, 0);
+  }
+
+  /**
+   * Emits every way to spell the word, starting from the given one of its choices. Blanks have to stand for the tiles
+   * that the rack has too few of, and `blanksLeft` more of them can stand for any others. `blanks` are the indices of
+   * these tiles among the placed ones, as bits.
+   */
+  private spell(start: number, blanksLeft: number, startPoints: number, startBlanks: number): void {
+    let points = startPoints;
+    let blanks = startBlanks;
+
+    for (let choice = start; choice < this.choicesCount; ++choice) {
+      const alpha = this.choiceAlphas[choice];
+      const count = this.rackCounts[alpha];
+
+      if (count >= 0 && blanksLeft === 0) {
+        continue;
+      }
+
+      const blankPoints = points + this.choiceDifferences[choice];
+      const nextBlanks = blanks | (1 << this.choiceIndices[choice]);
+
+      if (count >= 0 || count + this.countChoices(alpha, choice) > 0) {
+        this.rackCounts[alpha] = count + 1;
+        this.spell(choice + 1, count < 0 ? blanksLeft : blanksLeft - 1, blankPoints, nextBlanks);
+        this.rackCounts[alpha] = count;
+      } else {
+        // Only blanks are left for this tile and all the same ones that follow.
+        points = blankPoints;
+        blanks = nextBlanks;
       }
     }
 
-    let points = mainScore * wordMultiplier + collisionsScore;
+    this.emit(points, blanks);
+  }
 
-    if (this.placedCount === this.rackSize) {
-      const bingo = this.config.bingo;
+  /** Counts the same tiles among the choices, starting from the given one. */
+  private countChoices(alpha: number, start: number): number {
+    let count = 0;
 
-      if (isScoreBingo(bingo)) {
-        points += bingo.score;
-      } else if (isMultiplierBingo(bingo)) {
-        points = mainScore * wordMultiplier * bingo.multiplier + collisionsScore;
-      }
+    for (let choice = start; choice < this.choicesCount; ++choice) {
+      count += this.choiceAlphas[choice] === alpha ? 1 : 0;
     }
 
-    moves.points[moves.count] = points;
-    moves.spans[moves.count] = encodeSpan(this.isHorizontal, this.line, startPosition, endPosition);
+    return count;
+  }
+
+  private emit(points: number, blanks: number): void {
+    const { moves, wordCodes, wordLength } = this;
+    moves.reserve(1);
+    const { count, tiles, tilesPerMove } = moves;
+    const firstTile = count * tilesPerMove;
+
+    for (let index = 0; index < wordLength; ++index) {
+      const isBlank = ((blanks >>> index) & 1) === 1;
+      tiles[firstTile + index] = isBlank ? wordCodes[index] | BLANK_FLAG : wordCodes[index];
+    }
+
+    moves.points[count] = points;
+    moves.spans[count] = this.wordSpan;
     ++moves.count;
   }
 
