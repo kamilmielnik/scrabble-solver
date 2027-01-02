@@ -1,5 +1,4 @@
-import { Gaddag, MAGIC } from '@kamilmielnik/gaddag';
-import { packGaddag } from '@scrabble-solver/solver';
+import { Gaddag, MAGIC, packGaddag } from '@kamilmielnik/gaddag';
 import { type Locale } from '@scrabble-solver/types';
 
 import { cacheDictionary } from './cacheDictionary';

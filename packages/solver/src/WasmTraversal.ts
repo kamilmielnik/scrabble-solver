@@ -1,5 +1,6 @@
 /* eslint-disable max-lines */
-import { BitmapGaddag } from './BitmapGaddag';
+import { BitmapGaddag } from '@kamilmielnik/gaddag';
+
 import { MoveBuffer } from './MoveBuffer';
 import { DIGRAPH_TRAVERSAL_WASM, TRAVERSAL_WASM } from './traversalWasm';
 

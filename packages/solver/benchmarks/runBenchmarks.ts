@@ -1,10 +1,10 @@
-import { type Gaddag } from '@kamilmielnik/gaddag';
+import { type Gaddag, packGaddag } from '@kamilmielnik/gaddag';
 import { getConfig } from '@scrabble-solver/configs';
 import { BLANK } from '@scrabble-solver/constants';
 import { dictionaries } from '@scrabble-solver/dictionaries';
 import { type Config, Board, Game, Tile } from '@scrabble-solver/types';
 
-import { loadGaddag, packGaddag, solve } from '../src';
+import { loadGaddag, solve } from '../src';
 import { type Dictionary, getWasmTraversal } from '../src/loadGaddag';
 
 import { formatBlanksCount, formatDuration, median } from './lib';

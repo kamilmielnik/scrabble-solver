@@ -1,5 +1,5 @@
 /* eslint-disable max-depth, max-lines, max-statements, no-bitwise */
-import { LAST_ARC_FLAG, LETTER_MASK, SEPARATOR } from '@kamilmielnik/gaddag';
+import { BitmapGaddag, LAST_ARC_FLAG, LETTER_MASK, SEPARATOR } from '@kamilmielnik/gaddag';
 import { BONUS_CHARACTER, BONUS_WORD } from '@scrabble-solver/constants';
 import {
   type Board,
@@ -12,7 +12,6 @@ import {
   NO_TILE,
 } from '@scrabble-solver/types';
 
-import { BitmapGaddag } from './BitmapGaddag';
 import { getDigraphSpellings } from './getDigraphSpellings';
 import { type Dictionary, getWasmTraversal } from './loadGaddag';
 import { encodeSpan, MoveBuffer } from './MoveBuffer';

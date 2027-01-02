@@ -95,7 +95,7 @@ export const STARTS_DIGRAPH: usize = LED_TILES_STARTS + 2 * (LETTERS + 1);
 export const DIGRAPH_SPELLINGS: usize = STARTS_DIGRAPH + TILES;
 export const DIGRAPH_SPELLINGS_SIZE: usize = 1024;
 
-/** Where the dictionary starts, in the format of `src/BitmapGaddag.ts`. */
+/** Where the dictionary starts, in the format of `BitmapGaddag` from `@kamilmielnik/gaddag`. */
 export const DICTIONARY: usize = (DIGRAPH_SPELLINGS + DIGRAPH_SPELLINGS_SIZE + 7) & ~7;
 
 let states: usize = 0;

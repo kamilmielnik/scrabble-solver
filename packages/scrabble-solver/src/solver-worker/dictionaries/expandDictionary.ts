@@ -1,5 +1,4 @@
-import { Gaddag } from '@kamilmielnik/gaddag';
-import { packGaddag } from '@scrabble-solver/solver';
+import { Gaddag, packGaddag } from '@kamilmielnik/gaddag';
 
 /**
  * Compact bytes can spell exponentially more words than their size suggests. The largest dictionary (Polish) has 3.3M

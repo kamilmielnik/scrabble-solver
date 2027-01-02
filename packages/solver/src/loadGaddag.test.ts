@@ -1,10 +1,9 @@
-import { Gaddag } from '@kamilmielnik/gaddag';
+import { Gaddag, packGaddag } from '@kamilmielnik/gaddag';
 import { getConfig } from '@scrabble-solver/configs';
 import { Board, Config, Game, Locale, Tile } from '@scrabble-solver/types';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import { type Dictionary, getWasmTraversal, loadGaddag } from './loadGaddag';
-import { packGaddag } from './packGaddag';
 import { solve } from './solve';
 
 const WORDS = ['at', 'cat', 'chat', 'tac'];

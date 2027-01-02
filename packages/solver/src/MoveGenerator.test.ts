@@ -1,6 +1,6 @@
 /* eslint-disable max-lines */
 
-import { Gaddag } from '@kamilmielnik/gaddag';
+import { Gaddag, packGaddag } from '@kamilmielnik/gaddag';
 import { getConfig, languages } from '@scrabble-solver/configs';
 import { BONUS_CHARACTER, BONUS_WORD } from '@scrabble-solver/constants';
 import {
@@ -19,7 +19,6 @@ import {
 
 import { type Dictionary, getWasmTraversal, loadGaddag } from './loadGaddag';
 import { MoveGenerator } from './MoveGenerator';
-import { packGaddag } from './packGaddag';
 import { ReferenceSolver } from './ReferenceSolver';
 
 type TileScores = Record<string, number>;

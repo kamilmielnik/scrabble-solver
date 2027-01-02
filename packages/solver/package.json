@@ -37,7 +37,7 @@
     "test": "bun run build:wasm && bun test --timeout 180000 src benchmarks"
   },
   "dependencies": {
-    "@kamilmielnik/gaddag": "5.0.0",
+    "@kamilmielnik/gaddag": "5.1.0",
     "@scrabble-solver/constants": "2.19.4",
     "@scrabble-solver/types": "2.19.4"
   },

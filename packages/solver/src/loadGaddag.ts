@@ -1,6 +1,5 @@
-import { type Gaddag } from '@kamilmielnik/gaddag';
+import { type Gaddag, BitmapGaddag } from '@kamilmielnik/gaddag';
 
-import { BitmapGaddag } from './BitmapGaddag';
 import { WasmTraversal } from './WasmTraversal';
 
 export type Dictionary = BitmapGaddag | Gaddag;

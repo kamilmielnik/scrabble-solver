@@ -1,5 +1,4 @@
-import { Gaddag } from '@kamilmielnik/gaddag';
-import { packGaddag } from '@scrabble-solver/solver';
+import { Gaddag, packGaddag } from '@kamilmielnik/gaddag';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import { noop } from '../../lib/noop';

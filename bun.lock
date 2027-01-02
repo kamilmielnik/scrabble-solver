@@ -37,7 +37,7 @@
         "update-dictionaries": "bin/update-dictionaries.js",
       },
       "dependencies": {
-        "@kamilmielnik/gaddag": "5.0.0",
+        "@kamilmielnik/gaddag": "5.1.0",
         "@scrabble-solver/logger": "2.19.4",
         "@scrabble-solver/types": "2.19.4",
         "@scrabble-solver/word-lists": "2.19.4",
@@ -55,7 +55,7 @@
       },
       "dependencies": {
         "@floating-ui/react": "0.27.20",
-        "@kamilmielnik/gaddag": "5.0.0",
+        "@kamilmielnik/gaddag": "5.1.0",
         "@reduxjs/toolkit": "2.17.0",
         "@scrabble-solver/configs": "2.19.4",
         "@scrabble-solver/constants": "2.19.4",
@@ -103,7 +103,7 @@
       "name": "@scrabble-solver/solver",
       "version": "2.19.4",
       "dependencies": {
-        "@kamilmielnik/gaddag": "5.0.0",
+        "@kamilmielnik/gaddag": "5.1.0",
         "@scrabble-solver/constants": "2.19.4",
         "@scrabble-solver/types": "2.19.4",
       },
@@ -556,7 +556,7 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@kamilmielnik/gaddag": ["@kamilmielnik/gaddag@5.0.0", "", {}, "sha512-7zHXaU6+rK0VZh+DJ1FHuVi/QQ0aAgfUw7uicolC+wIGFaHJxCFKu3DNimMAzDArO/5QqREyG8wf/UeK1aaGeA=="],
+    "@kamilmielnik/gaddag": ["@kamilmielnik/gaddag@5.1.0", "", {}, "sha512-55z2G8J7uP7iKSdfkZBQEJwm17sV5bbZVDV9K473HUcUFZ/JeKW2/zVeLRrlWZVolh/ddP6wXyGMIQjrCp6ZmA=="],
 
     "@keyv/bigmap": ["@keyv/bigmap@1.3.1", "", { "dependencies": { "hashery": "^1.4.0", "hookified": "^1.15.0" }, "peerDependencies": { "keyv": "^5.6.0" } }, "sha512-WbzE9sdmQtKy8vrNPa9BRnwZh5UF4s1KTmSK0KUVLo3eff5BlQNNWDnFOouNpKfPKDnms9xynJjsMYjMaT/aFQ=="],
 
