@@ -18,6 +18,11 @@ import { type Dictionary, getWasmTraversal } from './loadGaddag';
 import { encodeSpan, MoveBuffer } from './MoveBuffer';
 import { type WasmTables, type WasmTraversal, MAX_WASM_TILES } from './WasmTraversal';
 
+/** Copies, because V8 takes about twice as long to solve when it reads imported constants for each arc. */
+const LAST_ARC = LAST_ARC_FLAG;
+const LETTER = LETTER_MASK;
+const SEPARATOR_LETTER = SEPARATOR;
+
 const MAX_ALPHABET_SIZE = 64;
 
 // The spans of words pack (direction, line, start, end) into 16 bits.
@@ -855,7 +860,7 @@ export class MoveGenerator {
     // The separator is letter 0, so its arc can only be the first one of the state.
     const firstArc = ref >>> 1;
 
-    if (firstArc !== 0 && (this.arcLabels[firstArc] & LETTER_MASK) === SEPARATOR) {
+    if (firstArc !== 0 && (this.arcLabels[firstArc] & LETTER) === SEPARATOR_LETTER) {
       this.leftMost = position + 1;
       this.generateRight(this.anchorPos + 1, this.arcTargets[firstArc]);
     }
@@ -927,7 +932,7 @@ export class MoveGenerator {
 
     for (;;) {
       const label = labels[arcIndex];
-      const letter = label & LETTER_MASK;
+      const letter = label & LETTER;
 
       if ((((letter < 32 ? lettersLo : lettersHi) >>> letter) & 1) === 1) {
         const target = targets[arcIndex];
@@ -961,7 +966,7 @@ export class MoveGenerator {
         }
       }
 
-      if (label >= LAST_ARC_FLAG) {
+      if (label >= LAST_ARC) {
         return;
       }
 
