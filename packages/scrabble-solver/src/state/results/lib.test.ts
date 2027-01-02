@@ -33,12 +33,18 @@ describe('groupResults', () => {
   });
 
   it('does not work out results when there is nothing to match', () => {
-    const readPlacement = mock(() => ({ cells: [], collisions: [] }));
-    const result = new Result({ id: 1, locale: Locale.EN_US, points: 1, readPlacement });
+    const readWord = mock(() => 'cat');
+    const source = {
+      countCollisions: () => 0,
+      readJson: () => ({ blankIndices: [], isHorizontal: true, tiles: [], x: 0, y: 0 }),
+      readPlacement: () => ({ cells: [], collisions: [] }),
+      readWord,
+    };
+    const result = new Result({ id: 1, locale: Locale.EN_US, points: 1, source });
 
     groupResults([result], ' ', []);
 
-    expect(readPlacement).not.toHaveBeenCalled();
+    expect(readWord).not.toHaveBeenCalled();
   });
 
   it('matches case-insensitively as a regular expression', () => {

@@ -138,15 +138,41 @@ describe('Result', () => {
     });
   });
 
-  it('works out the placement once, on first use', () => {
+  it('works out the placement once, when the cells are first read', () => {
     const cells = [new Cell({ tile: new Tile({ character: 'a' }), x: 0, y: 0 })];
-    const readPlacement = mock(() => ({ cells, collisions: [] }));
-    const result = new Result({ id: 1, locale: LOCALE, points: 4, readPlacement });
+    const source = {
+      countCollisions: () => 2,
+      readJson: () => createJson({ blankIndices: [1], tiles: ['a', 'e'], x: 3, y: 4 }),
+      readPlacement: mock(() => ({ cells, collisions: [] })),
+      readWord: () => 'ae',
+    };
+    const result = new Result({ id: 1, locale: LOCALE, points: 4, source });
 
-    expect([result.id, result.points]).toEqual([1, 4]);
-    expect(readPlacement).not.toHaveBeenCalled();
-    expect([result.word, result.tilesCount, result.wordsCount]).toEqual(['a', 1, 1]);
-    expect(readPlacement).toHaveBeenCalledTimes(1);
+    expect([result.id, result.points, result.word, result.wordsCount]).toEqual([1, 4, 'ae', 3]);
+    expect([result.blanksCount, result.consonantsCount, result.tilesCount, result.vowelsCount]).toEqual([1, 0, 2, 1]);
+    expect(result.position).toEqual({ isHorizontal: true, x: 3, y: 4 });
+    expect(source.readPlacement).not.toHaveBeenCalled();
+    expect(result.cells).toBe(cells);
+    expect(result.words).toEqual(['a']);
+    expect(source.readPlacement).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the same without cells as from them', () => {
+    const board = Board.fromStringArray(['a b  ', ' c d ', 'e   f', '  g  ', ' h  i']);
+
+    for (const isHorizontal of [true, false]) {
+      for (let start = 0; start < 25; ++start) {
+        const x = start % 5;
+        const y = Math.floor(start / 5);
+        const json = createJson({ blankIndices: [1], isHorizontal, tiles: ['b', 'ch', 'a'], x, y });
+        const result = Result.fromJson(json, board, LOCALE);
+
+        expect(result.word).toBe(result.cells.map(String).join(''));
+        expect(result.word).toBe(result.words[0]);
+        expect(result.wordsCount).toBe(result.words.length);
+        expect(result.position).toEqual({ isHorizontal, x: result.cells[0].x, y: result.cells[0].y });
+      }
+    }
   });
 
   describe('counts', () => {

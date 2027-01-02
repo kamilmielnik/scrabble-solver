@@ -1,6 +1,6 @@
 import { type Board } from './Board';
 import { type Cell } from './Cell';
-import { getCells, getCollisions, isConsonant, isVowel, unpackResult } from './lib';
+import { countCollisions, getCells, getCollisions, getWord, isConsonant, isVowel, unpackResult } from './lib';
 import { type Locale } from './Locale';
 import { type PackedResults } from './PackedResults';
 import { type ResultJson } from './ResultJson';
@@ -13,13 +13,21 @@ interface Placement {
   collisions: Collision[];
 }
 
+/** What only the results that are looked at need. */
 interface Details extends Placement {
-  blanksCount: number;
-  consonantsCount: number;
   tiles: Tile[];
-  vowelsCount: number;
-  word: string;
   words: string[];
+}
+
+/**
+ * Reads results by their ids, so that all of them can share it. Everything but the placement is quick to read for tens
+ * of thousands of results, which sorting does, because it creates no cells.
+ */
+interface Source {
+  countCollisions: (id: number) => number;
+  readJson: (id: number) => Pick<ResultJson, 'blankIndices' | 'isHorizontal' | 'tiles' | 'x' | 'y'>;
+  readPlacement: (id: number) => Placement;
+  readWord: (id: number) => string;
 }
 
 interface Parameters {
@@ -30,17 +38,17 @@ interface Parameters {
 
 /**
  * There can be tens of thousands of results, and most of them are never looked at,
- * so everything but the id and the points is worked out on first use.
+ * so everything but the id and the points is worked out when it is read.
  */
 export class Result {
   public static fromJson = (json: ResultJson, board: Board, locale: Locale): Result => {
-    return new Result({ id: json.id, locale, points: json.points, readPlacement: () => getPlacement(board, json) });
+    return new Result({ id: json.id, locale, points: json.points, source: createSource(board, () => json) });
   };
 
   public static fromPacked = (results: PackedResults, board: Board, locale: Locale): Result[] => {
+    const source = createSource(board, (id) => unpackResult(results, id));
     return Array.from({ length: results.count }, (_, id) => {
-      const readPlacement = () => getPlacement(board, unpackResult(results, id));
-      return new Result({ id, locale, points: results.points[id], readPlacement });
+      return new Result({ id, locale, points: results.points[id], source });
     });
   };
 
@@ -51,21 +59,26 @@ export class Result {
   /** Remembers the details in its closure: the store holds results, and nothing in its state may change. */
   private readonly getDetails: () => Details;
 
-  constructor(parameters: Parameters & (Placement | { readPlacement: () => Placement })) {
+  private readonly locale: Locale;
+
+  private readonly source: Source;
+
+  constructor(parameters: Parameters & (Placement | { source: Source })) {
+    const { id } = parameters;
+    const source = 'source' in parameters ? parameters.source : createPlacementSource(parameters);
     let details: Details | undefined;
-    this.id = parameters.id;
+    this.id = id;
     this.points = parameters.points;
+    this.locale = parameters.locale;
+    this.source = source;
     this.getDetails = () => {
-      details ??= getDetails(
-        'readPlacement' in parameters ? parameters.readPlacement() : parameters,
-        parameters.locale,
-      );
+      details ??= getDetails(source.readPlacement(id));
       return details;
     };
   }
 
   public get blanksCount(): number {
-    return this.getDetails().blanksCount;
+    return this.source.readJson(this.id).blankIndices.length;
   }
 
   public get cells(): Cell[] {
@@ -77,7 +90,7 @@ export class Result {
   }
 
   public get consonantsCount(): number {
-    return this.getDetails().consonantsCount;
+    return this.countLetters(isConsonant);
   }
 
   public get length(): number {
@@ -88,20 +101,26 @@ export class Result {
     return this.points / this.tilesCount;
   }
 
+  /** The first cell of the word, and its direction. */
+  public get position(): Pick<ResultJson, 'isHorizontal' | 'x' | 'y'> {
+    const { isHorizontal, x, y } = this.source.readJson(this.id);
+    return { isHorizontal, x, y };
+  }
+
   public get tiles(): Tile[] {
     return this.getDetails().tiles;
   }
 
   public get tilesCount(): number {
-    return this.tiles.length;
+    return this.source.readJson(this.id).tiles.length;
   }
 
   public get vowelsCount(): number {
-    return this.getDetails().vowelsCount;
+    return this.countLetters(isVowel);
   }
 
   public get word(): string {
-    return this.getDetails().word;
+    return this.source.readWord(this.id);
   }
 
   public get words(): string[] {
@@ -109,56 +128,66 @@ export class Result {
   }
 
   public get wordsCount(): number {
-    return 1 + this.collisions.length;
+    return 1 + this.source.countCollisions(this.id);
   }
 
   public toJson(): ResultJson {
-    const placed = this.cells.filter((cell) => cell.isEmpty);
-
-    return {
-      blankIndices: placed.flatMap((cell, index) => (cell.tile.isBlank ? [index] : [])),
-      id: this.id,
-      isHorizontal: this.isHorizontal(),
-      points: this.points,
-      tiles: placed.map((cell) => cell.tile.character),
-      x: this.cells[0].x,
-      y: this.cells[0].y,
-    };
+    const { blankIndices, isHorizontal, tiles, x, y } = this.source.readJson(this.id);
+    return { blankIndices: [...blankIndices], id: this.id, isHorizontal, points: this.points, tiles: [...tiles], x, y };
   }
 
   public isHorizontal(): boolean {
-    return this.cells[0].y === this.cells[1].y;
+    return this.source.readJson(this.id).isHorizontal;
   }
 
   public isVertical(): boolean {
-    return this.cells[0].x === this.cells[1].x;
+    return !this.isHorizontal();
+  }
+
+  /** Blanks are neither consonants nor vowels. */
+  private countLetters(isCounted: (character: string, locale: Locale) => boolean): number {
+    const { blankIndices, tiles } = this.source.readJson(this.id);
+    return tiles.filter((character, index) => isCounted(character, this.locale) && !blankIndices.includes(index))
+      .length;
   }
 }
+
+const createSource = (board: Board, readJson: (id: number) => ResultJson): Source => ({
+  countCollisions: (id) => countCollisions(board, readJson(id)),
+  readJson,
+  readPlacement: (id) => getPlacement(board, readJson(id)),
+  readWord: (id) => getWord(board, readJson(id)),
+});
+
+const createPlacementSource = ({ cells, collisions }: Placement): Source => ({
+  countCollisions: () => collisions.length,
+  readJson: () => {
+    const tiles = getTiles(cells);
+
+    return {
+      blankIndices: tiles.flatMap((tile, index) => (tile.isBlank ? [index] : [])),
+      isHorizontal: cells.length < 2 || cells[0].y === cells[1].y,
+      tiles: tiles.map(({ character }) => character),
+      x: cells[0].x,
+      y: cells[0].y,
+    };
+  },
+  readPlacement: () => ({ cells, collisions }),
+  readWord: () => joinCells(cells),
+});
 
 const getPlacement = (board: Board, json: ResultJson): Placement => {
   const cells = getCells(board, json);
   return { cells, collisions: getCollisions(board, cells, json.isHorizontal) };
 };
 
-const getDetails = ({ cells, collisions }: Placement, locale: Locale): Details => {
-  const tiles = getTiles(cells);
-
-  return {
-    blanksCount: getBlanks(tiles).length,
-    cells,
-    collisions,
-    consonantsCount: tiles.filter((tile) => !tile.isBlank && isConsonant(tile.character, locale)).length,
-    tiles,
-    vowelsCount: tiles.filter((tile) => !tile.isBlank && isVowel(tile.character, locale)).length,
-    word: getWord(cells),
-    words: getWords(cells, collisions),
-  };
-};
-
-const getBlanks = (tiles: Tile[]): Tile[] => tiles.filter(({ isBlank }) => isBlank);
+const getDetails = ({ cells, collisions }: Placement): Details => ({
+  cells,
+  collisions,
+  tiles: getTiles(cells),
+  words: [cells, ...collisions].map(joinCells),
+});
 
 const getTiles = (cells: Cell[]): Tile[] => cells.filter(({ isEmpty }) => isEmpty).map(({ tile }) => tile);
 
-const getWord = (cells: Cell[]): string => cells.reduce((word, cell) => word + cell.toString(), '');
-
-const getWords = (cells: Cell[], collisions: Collision[]): string[] => [cells, ...collisions].map(getWord);
+const joinCells = (cells: Cell[]): string => cells.reduce((word, cell) => word + cell.toString(), '');
