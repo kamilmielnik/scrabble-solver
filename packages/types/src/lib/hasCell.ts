@@ -3,9 +3,9 @@ import { type ResultJson } from '../ResultJson';
 
 import { walkWord } from './walkWord';
 
-/** Whether a word goes through a cell. The same as looking for it in `getCells`, without creating any. */
+/** Tells if `getCells` would return a cell with these coordinates, but creates no cells, which is much faster. */
 export function hasCell(board: Board, json: ResultJson, x: number, y: number): boolean {
-  // Most words are in other lines, so this skips most of the walks.
+  // Most words are in other lines, and this rules them out without walking them.
   if (json.isHorizontal ? json.y !== y : json.x !== x) {
     return false;
   }

@@ -41,7 +41,7 @@ const loadDictionary = (gaddag: Gaddag, engine: Engine): Dictionary => {
 
   const dictionary = loadGaddag(packGaddag(gaddag));
 
-  // Otherwise it would measure the TypeScript solver, which is what such a dictionary is solved with.
+  // `loadGaddag` falls back to TypeScript without an error, and then the results would be for the wrong engine.
   if (!getWasmTraversal(dictionary)) {
     throw new Error('Cannot load the dictionary into WebAssembly');
   }

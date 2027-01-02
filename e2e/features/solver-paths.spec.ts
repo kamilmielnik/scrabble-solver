@@ -212,7 +212,7 @@ test.describe('Solver paths', () => {
       await page.keyboard.press('Shift');
       await Lib.waitForCachedDictionary(page);
 
-      // It is stored in a format of its own, which is larger than the one of the server.
+      // The worker converts the dictionary before it caches it, and the converted one is larger.
       const { byteLength } = await plainDictionary.body();
       expect(await page.evaluate(readCachedDictionaryLength)).toBeGreaterThan(byteLength);
     });
@@ -348,7 +348,7 @@ async function isRevalidationTimeSaved(): Promise<boolean> {
   return typeof (await cache.match('/api/dictionary/en-US')) !== 'undefined';
 }
 
-/** In the format that the server sends in full, and with no version in the request, like app versions up to 2.19.3. */
+/** Caches the dictionary like app versions up to 2.19.3: as the server sends it, and without a version. */
 async function cacheLegacyDictionary(): Promise<void> {
   const url = '/api/dictionary/en-US';
   const cache = await caches.open('dictionary-api-cache');

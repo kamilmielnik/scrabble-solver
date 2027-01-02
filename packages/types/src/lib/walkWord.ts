@@ -7,7 +7,7 @@ interface Visitor {
   onPlaced: (x: number, y: number, placedIndex: number) => void;
 }
 
-/** Visits cells of a word, from the first to the last one. */
+/** Visits every cell of a word in order: tiles that are already on the board, and tiles that the result places. */
 export function walkWord(board: Board, json: ResultJson, { onFilled, onPlaced }: Visitor): void {
   const stepX = json.isHorizontal ? 1 : 0;
   const stepY = json.isHorizontal ? 0 : 1;

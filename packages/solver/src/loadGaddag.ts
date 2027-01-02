@@ -7,8 +7,8 @@ export type Dictionary = BitmapGaddag | Gaddag;
 const wasmTraversals = new WeakMap<Dictionary, WasmTraversal>();
 
 /**
- * Puts a dictionary in the memory of a WebAssembly instance, with which solving takes about half the time. Takes the
- * output of `packGaddag`. Returns a regular `Gaddag` where there is no WebAssembly, or no memory for it.
+ * Loads a dictionary made with `packGaddag` into WebAssembly, which takes about half the time to solve. If WebAssembly
+ * is not available, or there is not enough memory for it, returns a regular `Gaddag`, which is solved in TypeScript.
  */
 export function loadGaddag(bytes: Uint8Array): Dictionary {
   try {
@@ -16,7 +16,7 @@ export function loadGaddag(bytes: Uint8Array): Dictionary {
     wasmTraversals.set(wasmTraversal.gaddag, wasmTraversal);
     return wasmTraversal.gaddag;
   } catch {
-    // Throws again if it is the dictionary that is malformed.
+    // If the cause was a malformed dictionary, this throws too.
     return new BitmapGaddag(bytes).toGaddag();
   }
 }

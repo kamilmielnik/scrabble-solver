@@ -14,7 +14,7 @@ export const solve = (gaddag: Dictionary, config: Config, board: Board, tiles: T
   return unpackResults(solvePacked(gaddag, config, board, tiles));
 };
 
-/** The same results as typed arrays, which a worker can transfer without cloning. */
+/** Returns the results in typed arrays, which a worker can transfer to the main thread without copying them. */
 export const solvePacked = (gaddag: Dictionary, config: Config, board: Board, tiles: Tile[]): PackedResults => {
   return new MoveGenerator(gaddag, config, board, tiles).run();
 };

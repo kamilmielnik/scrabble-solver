@@ -5,12 +5,12 @@ import { type Config, type Locale, Board, Game, Tile } from '@scrabble-solver/ty
 
 import { yieldToQueuedMessages } from './yieldToQueuedMessages';
 
-/** More of them hardly make the first solve any faster. */
+/** With more solves, the first real one is hardly any faster. */
 const SOLVES_COUNT = 3;
 
 /**
- * Browsers optimize code only after it has run for a while, so the first solve would take 2 to 3 times longer than
- * later ones. Solves that nobody waits for make them do it in advance. `shouldContinue` is checked before each of them.
+ * Browsers optimize code only after it has run for a while, so the first solve takes 2 to 3 times longer than later
+ * ones. This runs a few solves in advance and ignores their results. It calls `shouldContinue` before each of them.
  */
 export async function warmUpSolver(
   dictionary: Dictionary,
@@ -32,7 +32,7 @@ export async function warmUpSolver(
   }
 }
 
-/** The most common tiles and a blank, which find enough words to run all of the code for long enough. */
+/** The most common tiles and a blank make so many words that the solver runs for long enough to be optimized. */
 function createRack(config: Config): Tile[] {
   const characters = [...config.tiles]
     .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))

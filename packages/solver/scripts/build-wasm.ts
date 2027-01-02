@@ -9,16 +9,15 @@ const OUTPUT_PATH = path.join(import.meta.dir, '../src/traversalWasm.ts');
 const OPTIONS = ['-O3', '--noAssert', '--converge', '--runtime', 'stub'];
 
 const traversal = await compile(['--use', 'HAS_DIGRAPHS=0', '--initialMemory', '5']);
-// Reads the memory of the other module, which holds the dictionary.
+// This module uses the memory of the other one, because the dictionary is there.
 const digraphTraversal = await compile(['--use', 'HAS_DIGRAPHS=1', '--importMemory']);
 
 fs.writeFileSync(
   OUTPUT_PATH,
-  `/** Generated from \`wasm/traversal.ts\` by \`bun run build:wasm\`, which is a part of every build. */
+  `/** Generated from \`wasm/traversal.ts\` by \`bun run build:wasm\`, which every build runs. */
 export const TRAVERSAL_WASM =
   '${traversal}';
 
-/** The same with digraphs. */
 export const DIGRAPH_TRAVERSAL_WASM =
   '${digraphTraversal}';
 `,
@@ -40,7 +39,7 @@ async function compile(options: string[]): Promise<string> {
   });
 
   if (error) {
-    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- It is a stream that returns its text.
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- This stream returns its text from `toString`.
     throw new Error(`Cannot compile wasm/traversal.ts:\n${stderr.toString()}`);
   }
 

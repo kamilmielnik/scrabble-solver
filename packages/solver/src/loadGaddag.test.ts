@@ -83,7 +83,7 @@ describe('loadGaddag', () => {
     const config = getConfig(Game.Scrabble, Locale.EN_US);
     const bytes = packGaddag(Gaddag.fromArray(WORDS));
     const expected = solveWords(loadGaddag(bytes), config);
-    // @ts-expect-error Some browsers turn it off, for example iOS in Lockdown Mode.
+    // @ts-expect-error Some browsers have no WebAssembly, for example Safari in Lockdown Mode.
     delete globalThis.WebAssembly;
     const gaddag = loadGaddag(bytes);
 

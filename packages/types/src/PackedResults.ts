@@ -1,19 +1,19 @@
 /* eslint-disable no-bitwise */
 
 /**
- * Results as typed arrays, so that a worker can transfer tens of thousands of them without cloning.
- * Every array holds the results in the same order, and the index of a result is its id.
+ * Results in typed arrays, which a worker can transfer to the main thread without copying them. There can be tens of
+ * thousands of results. All arrays have them in the same order, and the id of a result is its index.
  */
 export interface PackedResults {
-  /** What the tile codes stand for. */
+  /** The character of each tile code. */
   characters: string[];
   count: number;
   points: Float64Array<ArrayBuffer>;
   /** The first cell of each word: `x | (y << 5)`, with `VERTICAL_FLAG` for vertical words. */
   positions: Uint16Array<ArrayBuffer>;
   /**
-   * Codes of placed tiles, `tilesPerResult` for each result: the index in `characters`, with
-   * `BLANK_FLAG` for blanks. `NO_TILE` follows the last tile of results that place fewer.
+   * Codes of the placed tiles, `tilesPerResult` for each result. A code is an index in `characters`, and blanks also
+   * have `BLANK_FLAG`. Results that place fewer tiles have `NO_TILE` at the end.
    */
   tiles: Uint8Array<ArrayBuffer>;
   tilesPerResult: number;

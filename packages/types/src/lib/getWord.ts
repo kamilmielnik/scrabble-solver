@@ -3,7 +3,7 @@ import { type ResultJson } from '../ResultJson';
 
 import { walkWord } from './walkWord';
 
-/** The same as joining `getCells`, without creating any. */
+/** Returns the word that `getCells` would spell, but creates no cells, which is much faster. */
 export function getWord(board: Board, json: ResultJson): string {
   let word = '';
 

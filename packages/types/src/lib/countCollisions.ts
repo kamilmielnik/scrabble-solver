@@ -3,7 +3,7 @@ import { type ResultJson } from '../ResultJson';
 
 import { walkWord } from './walkWord';
 
-/** The same as the length of `getCollisions`, without creating any cells. */
+/** Returns as many as `getCollisions` would find, but creates no cells, which is much faster. */
 export function countCollisions(board: Board, json: ResultJson): number {
   const stepX = json.isHorizontal ? 0 : 1;
   const stepY = json.isHorizontal ? 1 : 0;

@@ -22,7 +22,7 @@ declare const self: DedicatedWorkerGlobalScope;
  */
 let latestSolveId = 0;
 
-/** The latest solve that had a dictionary here. Without one, the server solves instead. */
+/** The latest solve that the worker had a dictionary for. The server does the others. */
 let latestLocalSolveId = 0;
 
 self.addEventListener('message', ({ data }: MessageEvent<SolverWorkerRequest>) => {
@@ -96,9 +96,8 @@ async function handleVerify(
 }
 
 /**
- * Deserializes the dictionary and warms up the solver ahead of the first solve,
- * so it does not pay the cold-start cost. Warms even when revalidation fails
- * (e.g. offline) - a previously cached dictionary can still be deserialized.
+ * Loads the dictionary and warms up the solver, so that the first solve is as fast as the later ones. Does it even when
+ * revalidation fails (e.g. offline), because there can be a dictionary in the cache.
  */
 async function prefetchDictionary(locale: Locale): Promise<void> {
   const previousLocalSolveId = latestLocalSolveId;
@@ -114,7 +113,7 @@ async function prefetchDictionary(locale: Locale): Promise<void> {
   if (gaddag) {
     const previousSolveId = latestSolveId;
 
-    // A solve that runs here warms up the solver by itself, and must not wait.
+    // Stops when a real solve comes: it must not wait, and it warms up the solver too.
     await warmUpSolver(gaddag, locale, () => {
       return latestSolveId === previousSolveId && latestLocalSolveId === previousLocalSolveId;
     });
@@ -139,7 +138,7 @@ async function respond(id: number, handle: () => Promise<SolverWorkerResponse>):
   }
 }
 
-/** Results are only read on the main thread, so their arrays move there instead of being cloned. */
+/** The worker does not need the results anymore, so their arrays can move to the main thread without being copied. */
 function getTransferables(response: SolverWorkerResponse): Transferable[] {
   if (response.outcome !== 'answered' || !('positions' in response.data)) {
     return [];

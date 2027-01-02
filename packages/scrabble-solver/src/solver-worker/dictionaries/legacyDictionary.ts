@@ -6,8 +6,9 @@ import { DICTIONARY_CACHE, VERSION_HEADER } from './constants';
 import { getDictionaryUrl } from './getDictionaryUrl';
 
 /**
- * App versions up to 2.19.3 cached the output of `Gaddag.serialize`, and the server answers 304 for it until the word
- * list changes, so it has to be converted here. Returns undefined when the dictionary is not in that format.
+ * App versions up to 2.19.3 cached dictionaries in the format of `Gaddag.serialize`. They have to be converted, because
+ * the server answers 304 until the word list changes, so they are not downloaded again before that.
+ * Returns undefined if the dictionary is not in that format.
  *
  * Introduced after 2.19.3 on 2027/01/01.
  * Life expectancy: 1y.
@@ -18,8 +19,8 @@ export function convertLegacyDictionary(bytes: Uint8Array): Uint8Array<ArrayBuff
 }
 
 /**
- * Caches the converted dictionary, so that the next visit does not convert it again. Leaves out a dictionary that was
- * deleted or replaced in the meantime, possibly by another tab: only legacy ones were cached without a version.
+ * Caches the converted dictionary, so that the next visit does not have to convert it again. Does nothing if the legacy
+ * one is no longer there: another tab could have deleted or replaced it. Only legacy dictionaries have no version.
  */
 export async function replaceLegacyDictionary(
   locale: Locale,

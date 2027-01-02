@@ -27,7 +27,7 @@ const requests: Partial<Record<Locale, Promise<Dictionary | undefined> | undefin
  * dictionary instead of getting a 304 for the broken bytes.
  */
 export function getGaddag(locale: Locale): Promise<Dictionary | undefined> {
-  // Registered before the first await, so concurrent callers share one copy of the dictionary, which takes tens of MB.
+  // Callers that come before the dictionary is loaded get the same one, because each copy takes tens of MB of memory.
   const request =
     requests[locale] ??
     readGaddag(locale).finally(() => {
@@ -39,8 +39,7 @@ export function getGaddag(locale: Locale): Promise<Dictionary | undefined> {
 }
 
 async function readGaddag(locale: Locale): Promise<Dictionary | undefined> {
-  // Read from the cache rather than tracked in memory, so a dictionary another
-  // tab downloaded into the shared cache is picked up here too.
+  // The version is always read from the cache, because another tab could have downloaded a new dictionary.
   const cachedVersion = await getDictionaryVersion(locale);
   const deserialized = deserializedDictionaries[locale];
 
@@ -81,7 +80,7 @@ async function loadDictionary(locale: Locale, response: Response): Promise<Dicti
   const gaddag = loadGaddag(converted ?? bytes);
 
   if (converted) {
-    // Nobody waits for it, and when it fails, the next visit converts the dictionary again.
+    // There is no need to wait for this. If it fails, the next visit converts the dictionary again.
     replaceLegacyDictionary(locale, converted, response).catch(() => undefined);
   }
 

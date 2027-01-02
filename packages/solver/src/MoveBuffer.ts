@@ -9,28 +9,28 @@ const COORDINATE_MASK = 31;
 
 const LINE_SHIFT = 2 * COORDINATE_BITS;
 
-/** A copy, because V8 takes several times longer to read an imported constant for each move. */
+/** A local copy, because reading an imported constant for every move takes V8 several times longer. */
 const VERTICAL_SPAN = VERTICAL_FLAG;
 
 const SPAN_BITS = 16;
 
-/** Moves are sorted by one byte at a time. */
+/** The radix sort reads keys one byte at a time. */
 const KEY_BITS = 8;
 
 /**
- * Moves in the order they were found, in typed arrays. {@link MoveBuffer.pack} puts them in the order of the results:
- * horizontal before vertical, then by line, start, and end position. Ties resolve as if the cells were filled left to
- * right, trying rack tiles in the order of the rack and blanks in the order of the alphabet.
+ * Collects moves in the order in which they are found. {@link MoveBuffer.pack} returns them in the order of results:
+ * horizontal moves before vertical ones, then by line, start, and end position. Moves that are still equal are compared
+ * tile by tile: the tile that is earlier on the rack goes first, and blanks go in the order of the alphabet.
  */
 export class MoveBuffer {
   public count = 0;
 
   public points = new Float64Array(INITIAL_CAPACITY);
 
-  /** Cells from the first to the last one of each word, see {@link encodeSpan}. */
+  /** Where each word starts and ends, see {@link encodeSpan}. */
   public spans = new Uint16Array(INITIAL_CAPACITY);
 
-  /** Codes of placed tiles, as in {@link PackedResults}. */
+  /** Codes of the placed tiles, the same as in {@link PackedResults}. */
   public tiles: Uint8Array<ArrayBuffer>;
 
   public readonly tilesPerMove: number;
@@ -57,7 +57,7 @@ export class MoveBuffer {
     this.tiles.set(tiles);
   }
 
-  /** `tileRanks` tells which of two tiles, given by their codes, was tried first. */
+  /** `tileRanks` has the position of each tile code in the order of results. */
   public pack(characters: string[], tileRanks: Uint8Array): PackedResults {
     const { count, spans, tilesPerMove } = this;
     const order = this.getOrder(tileRanks);
@@ -79,8 +79,8 @@ export class MoveBuffer {
   }
 
   /**
-   * A radix sort: each pass keeps the order of the previous ones between equal keys, so the most significant key comes
-   * last. V8 takes over 10 times longer to sort typed arrays with a comparator.
+   * This is a radix sort, because sorting with a comparator takes V8 over 10 times longer. It sorts by the least
+   * important key first: each next sort keeps the order of moves with equal keys.
    */
   private getOrder(tileRanks: Uint8Array): Uint32Array {
     const { count, spans, tiles, tilesPerMove } = this;
@@ -101,7 +101,7 @@ export class MoveBuffer {
 
     for (let shift = 0; shift < SPAN_BITS; shift += KEY_BITS) {
       for (let move = 0; move < count; ++move) {
-        // Storing it in a byte drops the higher bits.
+        // Elements of `keys` are bytes, so only the lowest 8 bits are stored.
         keys[move] = spans[move] >> shift;
       }
 
@@ -112,7 +112,7 @@ export class MoveBuffer {
   }
 }
 
-/** Packs a span so that comparing numbers compares directions, then lines, starts, and ends. */
+/** Packs a span into a number. Sorting these numbers sorts by direction, then line, start, and end. */
 export function encodeSpan(isHorizontal: boolean, line: number, start: number, end: number): number {
   return (isHorizontal ? 0 : VERTICAL_SPAN) | (line << LINE_SHIFT) | (start << COORDINATE_BITS) | end;
 }
@@ -123,13 +123,13 @@ function getPosition(span: number): number {
   return span < VERTICAL_SPAN ? start | (line << COORDINATE_BITS) : line | (start << COORDINATE_BITS) | VERTICAL_SPAN;
 }
 
-/** A counting sort of moves that keeps the order of those with the same key. */
+/** A counting sort, which keeps the order of moves with equal keys. */
 function sortByKeys(moves: Uint32Array<ArrayBuffer>, keys: Uint8Array): Uint32Array<ArrayBuffer> {
   const { length } = moves;
   const sorted = new Uint32Array(length);
   const starts = new Uint32Array((1 << KEY_BITS) + 1);
 
-  // Iterating over typed arrays with for...of takes several times longer.
+  // A `for...of` loop over a typed array takes several times longer.
   for (let index = 0; index < length; ++index) {
     ++starts[keys[index] + 1];
   }

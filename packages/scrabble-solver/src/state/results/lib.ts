@@ -18,7 +18,7 @@ export const groupResults = (
     return undefined;
   }
 
-  // Matching works out the word or the position of every result, which takes long for tens of thousands of them.
+  // Without this, every result would be checked, which takes long when there are tens of thousands of them.
   if (query.trim().length === 0 && cellFilters.length === 0) {
     return { matching: results, other: [] };
   }

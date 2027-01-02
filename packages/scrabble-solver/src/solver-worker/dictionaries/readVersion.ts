@@ -1,4 +1,3 @@
-/** Tells versions of a dictionary apart. Undefined when the headers do not. */
 export function readVersion(headers: Headers): string | undefined {
   const etag = headers.get('etag');
 

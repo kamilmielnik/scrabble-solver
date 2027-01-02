@@ -19,8 +19,8 @@ export const sortByString = <Item>(parameters: Parameters<Item, string> & { loca
 };
 
 /**
- * Reads the key of each item once, and compares only the different ones. There can be tens of thousands of items, and
- * most of them share their keys with others. Items with the same key stay in their order in both directions.
+ * There can be tens of thousands of items, and many of them have the same key, so this reads the key of each item
+ * only once, and compares only keys that are different. Items with equal keys keep their order in both directions.
  */
 function sortByKey<Item, Key>({ direction, items, readKey }: Parameters<Item, Key>, comparator: Comparator<Key>) {
   const groups = new Map<Key, Item[]>();

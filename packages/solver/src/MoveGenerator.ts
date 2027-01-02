@@ -17,21 +17,21 @@ import { type Dictionary, getWasmTraversal } from './loadGaddag';
 import { encodeSpan, MoveBuffer } from './MoveBuffer';
 import { type WasmTables, type WasmTraversal, MAX_WASM_TILES } from './WasmTraversal';
 
-/** Copies, because V8 takes about twice as long to solve when it reads imported constants for each arc. */
+/** Local copies, because solving takes V8 about twice as long when it reads imported constants for every arc. */
 const LAST_ARC = LAST_ARC_FLAG;
 const LETTER = LETTER_MASK;
 const SEPARATOR_LETTER = SEPARATOR;
 
 const MAX_ALPHABET_SIZE = 64;
 
-// The spans of words pack (direction, line, start, end) into 16 bits.
+// `encodeSpan` has 5 bits for each coordinate.
 const MAX_BOARD_DIMENSION = 32;
 
 const NO_LABELS = new Uint8Array(0);
 
 const NO_LETTERS = new Int32Array(0);
 
-/** What WebAssembly sees instead of a letter that is in no word: it is above every other. */
+/** Stands for characters that are in no word. Letters of the dictionary are all lower. */
 const UNPLAYABLE_LETTER = 64;
 
 interface DigraphWindow {
@@ -52,12 +52,12 @@ interface DigraphWindow {
  * {@link Result.fromPacked} rebuilds the full cells and collisions against the
  * board.
  *
- * With a dictionary from {@link loadGaddag}, `wasm/traversal.ts` does everything from {@link MoveGenerator.generateLeft}
- * on. Change both together.
+ * With a dictionary from {@link loadGaddag}, WebAssembly replaces {@link MoveGenerator.generateLeft} and everything
+ * that it calls. That code is in `wasm/traversal.ts`, so change both files together.
  */
 export class MoveGenerator {
   private readonly gaddag: Dictionary;
-  /** Arcs of the dictionary. Empty with WebAssembly, which reads its own copy. */
+  /** Arcs of the dictionary. Empty with WebAssembly, which reads the dictionary from its own memory. */
   private readonly arcLabels: Uint8Array;
   private readonly arcTargets: Int32Array;
   private readonly config: Config;
@@ -85,16 +85,20 @@ export class MoveGenerator {
   private readonly alphaTailLeft: Int32Array[];
   private readonly alphaTailRight: Int32Array[];
 
-  // Rack. Negative counts tell how many blanks stand for the tile.
+  // Rack. A count of -2 means that two blanks are used as this tile.
   private readonly rackCounts: Int32Array;
-  /** Whether the rack has each tile at the start. */
+  /** Whether each tile was on the rack before the solve. */
   private readonly isOnRack: Uint8Array;
   private blanksLeft = 0;
   private rackTotal = 0;
-  /** The letters that lead a tile left on the rack, or more of them when tiles of several letters share one. */
+  /**
+   * Masks of the letters that are left on the rack: 0 to 31, and 32 to 63. Shifts only use the lowest 5 bits of a
+   * number, so `1 << letter` is the right bit in both. A letter that several tiles have, or that is a part of a longer
+   * tile, stays here even when the rack runs out of it.
+   */
   private rackLettersLo = 0;
   private rackLettersHi = 0;
-  /** The letter that the rack runs out of together with each tile, or 0 when another tile has the letter too. */
+  /** The letter of each tile, if the tile has only one and no other tile has it. Otherwise 0. */
   private readonly alphaOnlyLetter: Uint8Array;
 
   // Bonuses indexed by global cell index (y * width + x). Types: 0 none, 1 character, 2 word.
@@ -123,8 +127,9 @@ export class MoveGenerator {
   private readonly maskLo: Int32Array;
   private readonly maskHi: Int32Array;
   /**
-   * The GADDAG letters that lead a tile which the perpendicular word of each empty cell allows, as bits 1..31 and
-   * 32..63. Together with the letters of the rack, they skip most arcs without looking at any tiles.
+   * For each empty cell, masks of the letters that can be played there without spoiling the perpendicular word. A tile
+   * of several letters counts as the one that the traversal reads first. Most arcs can be skipped with these masks and
+   * those of the rack, without checking any tiles.
    */
   private readonly leftLettersLo: Int32Array;
   private readonly leftLettersHi: Int32Array;
@@ -145,13 +150,13 @@ export class MoveGenerator {
   private readonly placedAt: Int32Array;
   private placedCount = 0;
 
-  // The recorded word. Codes of its placed tiles have blanks for those that the rack never had.
+  // The recorded word. `wordCodes` are codes of its placed tiles. Tiles that were never on the rack are blanks.
   private readonly wordCodes: Uint8Array;
   private wordLength = 0;
   private wordSpan = 0;
 
-  // Its tiles that can be either from the rack or blanks: their indices among the placed ones, and how many more points
-  // the word gets with a blank in place of each of them.
+  // Placed tiles of the recorded word that can come from the rack, but can be blanks as well: their indices in
+  // `wordCodes`, and how the score of the move changes when each of them is a blank.
   private readonly choiceAlphas: Uint8Array;
   private readonly choiceIndices: Uint8Array;
   private readonly choiceDifferences: Float64Array;
@@ -170,9 +175,9 @@ export class MoveGenerator {
   private readonly moves: MoveBuffer;
   private readonly tileRanks: Uint8Array;
   private readonly wasmTraversal: WasmTraversal | undefined;
-  /** Whether every tile is one letter that no other tile has, which makes WebAssembly faster. */
+  /** Whether every tile is a single letter that no other tile has. WebAssembly is faster then. */
   private readonly hasOnlySingleLetters: boolean;
-  /** Characters that WebAssembly needs with digraphs: the alphabet, and then others that are on the board. */
+  /** The alphabet, and then characters that are only on the board. WebAssembly needs them with digraphs. */
   private readonly wasmCharacters: string[];
   private readonly digraphSpellings: number[][];
 
@@ -431,7 +436,7 @@ export class MoveGenerator {
     );
   }
 
-  /** Real games are far below these limits. */
+  /** Every real game fits. */
   private fitsInWasm({ digraphSpellings, tileLetters }: WasmTables): boolean {
     return (
       this.wasmCharacters.length <= MAX_WASM_TILES &&
@@ -483,7 +488,6 @@ export class MoveGenerator {
 
     for (let alpha = 0; alpha < this.alphaSize; ++alpha) {
       const letter = this.alphaOnlyLetter[alpha];
-      // Shifts only use the lowest 5 bits of the letter.
       tables.onlyLetters[2 * alpha] = letter > 0 && letter < 32 ? 1 << letter : 0;
       tables.onlyLetters[2 * alpha + 1] = letter < 32 ? 0 : 1 << letter;
     }
@@ -750,7 +754,8 @@ export class MoveGenerator {
   }
 
   private computeLetters(): void {
-    // Cells without a perpendicular word allow every tile, so they all share the letters of the first such cell.
+    // Every tile can be played where there is no perpendicular word, so the letters are worked out only for the first
+    // such cell, and the others copy them.
     let unconstrained = -1;
 
     for (let passIndex = 0; passIndex < this.cellsCount; ++passIndex) {
@@ -783,7 +788,6 @@ export class MoveGenerator {
         const letters = this.alphaLetters[alpha];
         const left = letters[letters.length - 1];
         const right = letters[0];
-        // Shifts only use the lowest 5 bits of the letter.
         leftLo |= left < 32 ? 1 << left : 0;
         leftHi |= left < 32 ? 0 : 1 << left;
         rightLo |= right < 32 ? 1 << right : 0;
@@ -856,7 +860,7 @@ export class MoveGenerator {
     }
 
     // The cell at `position` is empty or off-board, so the left part may stop here.
-    // The separator is letter 0, so its arc can only be the first one of the state.
+    // The separator is letter 0, so its arc is always the first one of a state.
     const firstArc = ref >>> 1;
 
     if (firstArc !== 0 && (this.arcLabels[firstArc] & LETTER) === SEPARATOR_LETTER) {
@@ -899,11 +903,11 @@ export class MoveGenerator {
   }
 
   /**
-   * Tries every rack tile at an empty cell, recursing further. Blanks stand only
-   * for tiles that the rack has run out of: {@link spell} finds the other ways
-   * to use them, so every word is visited once. Iterates the state's arcs instead of the alphabet:
-   * deep GADDAG states have very few arcs, so this is much cheaper than
-   * probing every letter.
+   * Tries every rack tile at an empty cell, recursing further. A blank is used
+   * only as a tile that the rack has run out of, so every word is visited once,
+   * and {@link spell} finds the other ways to use blanks. Iterates the state's
+   * arcs instead of the alphabet: deep GADDAG states have very few arcs, so this
+   * is much cheaper than probing every letter.
    */
   private placeAt(position: number, passIndex: number, ref: number, leftward: boolean): void {
     let arcIndex = ref >>> 1;
@@ -944,7 +948,7 @@ export class MoveGenerator {
             continue;
           }
 
-          // The letters above are exact for tiles that do not share theirs.
+          // The masks above are enough for a tile that is the only one with its letter. Others need their own check.
           if (this.alphaOnlyLetter[alpha] === 0 && !this.isAllowed(passIndex, alpha)) {
             continue;
           }
@@ -980,7 +984,6 @@ export class MoveGenerator {
     if (this.rackCounts[alpha] < 0) {
       --this.blanksLeft;
     } else if (this.rackCounts[alpha] === 0 && letter !== 0) {
-      // Shifts only use the lowest 5 bits of the letter.
       this.rackLettersLo &= letter < 32 ? ~(1 << letter) : -1;
       this.rackLettersHi &= letter < 32 ? -1 : ~(1 << letter);
     }
@@ -1109,9 +1112,10 @@ export class MoveGenerator {
   }
 
   /**
-   * Emits every way to spell the word, starting from the given one of its choices. Blanks have to stand for the tiles
-   * that the rack has too few of, and `blanksLeft` more of them can stand for any others. `blanks` are the indices of
-   * these tiles among the placed ones, as bits.
+   * Emits a move for every way to use blanks in the recorded word. It decides which of its choices are blanks, starting
+   * from the one at index `start`. Blanks must replace tiles that the rack has too few of (their `rackCounts` are
+   * negative), and `blanksLeft` more blanks can replace any others. `startBlanks` is a mask of the tiles that are
+   * already replaced, by their index in `wordCodes`, and `startPoints` is the score with them.
    */
   private spell(start: number, blanksLeft: number, startPoints: number, startBlanks: number): void {
     let points = startPoints;
@@ -1133,7 +1137,7 @@ export class MoveGenerator {
         this.spell(choice + 1, count < 0 ? blanksLeft : blanksLeft - 1, blankPoints, nextBlanks);
         this.rackCounts[alpha] = count;
       } else {
-        // Only blanks are left for this tile and all the same ones that follow.
+        // The word already has all of these tiles that were on the rack, so here and further on they have to be blanks.
         points = blankPoints;
         blanks = nextBlanks;
       }
@@ -1142,7 +1146,6 @@ export class MoveGenerator {
     this.emit(points, blanks);
   }
 
-  /** Counts the same tiles among the choices, starting from the given one. */
   private countChoices(alpha: number, start: number): number {
     let count = 0;
 

@@ -47,7 +47,7 @@ export function createResult({
   });
 }
 
-/** Horizontal words of equal length, one for each row, placed from the first column. */
+/** Places each word horizontally in its own row, from the first column. All words must have the same length. */
 export function createPackedResults(...words: string[]): PackedResults {
   const characters = Array.from(new Set(words.join('')));
 

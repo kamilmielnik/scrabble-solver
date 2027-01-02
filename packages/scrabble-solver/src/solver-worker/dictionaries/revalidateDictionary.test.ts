@@ -12,7 +12,7 @@ const HOUR = 60 * 60 * 1000;
 
 const fetchCalls: { cache: RequestCache | undefined; ifNoneMatch: string | undefined; url: string }[] = [];
 const updatedTimestamps: string[] = [];
-/** Versions in the requests that entries were last cached under. */
+/** The version in the request header of each cached dictionary. */
 const versions = new Map<string, string | null>();
 let respond: () => Promise<Response> = () => Promise.resolve(notModified());
 

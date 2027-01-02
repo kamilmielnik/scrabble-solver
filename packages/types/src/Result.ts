@@ -13,15 +13,15 @@ interface Placement {
   collisions: Collision[];
 }
 
-/** What only the results that are looked at need. */
+/** These take long to work out, so only the results that the user looks at should need them. */
 interface Details extends Placement {
   tiles: Tile[];
   words: string[];
 }
 
 /**
- * Reads results by their ids, so that all of them can share it. Everything but the placement is quick to read for tens
- * of thousands of results, which sorting does, because it creates no cells.
+ * Reads any of the results by its id, so that all of them can share one source. Only `readPlacement` creates cells.
+ * The other functions are quick enough to call for tens of thousands of results, for example to sort them.
  */
 interface Source {
   countCollisions: (id: number) => number;
@@ -38,8 +38,8 @@ interface Parameters {
 }
 
 /**
- * There can be tens of thousands of results, and most of them are never looked at,
- * so everything but the id and the points is worked out when it is read.
+ * There can be tens of thousands of results, and the user never looks at most of them,
+ * so everything except the id and the points is worked out only when it is read.
  */
 export class Result {
   public static fromJson = (json: ResultJson, board: Board, locale: Locale): Result => {
@@ -57,7 +57,10 @@ export class Result {
 
   public readonly points: number;
 
-  /** Remembers the details in its closure: the store holds results, and nothing in its state may change. */
+  /**
+   * Remembers the details in a closure and not in a field, because results are in the store, whose state must not
+   * change.
+   */
   private readonly getDetails: () => Details;
 
   private readonly locale: Locale;
@@ -102,7 +105,6 @@ export class Result {
     return this.points / this.tilesCount;
   }
 
-  /** The first cell of the word, and its direction. */
   public get position(): Pick<ResultJson, 'isHorizontal' | 'x' | 'y'> {
     const { isHorizontal, x, y } = this.source.readJson(this.id);
     return { isHorizontal, x, y };

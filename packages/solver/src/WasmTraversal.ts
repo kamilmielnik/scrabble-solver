@@ -10,7 +10,7 @@ const CELLS = 1024;
 
 const LETTERS = 64;
 
-/** Room for the alphabet, and for characters that are only on the board. */
+/** The alphabet, and characters that are only on the board. */
 export const MAX_WASM_TILES = 127;
 
 type Address =
@@ -42,7 +42,6 @@ type Address =
 
 type Size = 'DIGRAPH_SPELLINGS_SIZE' | 'MAX_TILE_LETTERS' | 'MOVES_CAPACITY';
 
-/** The exports of `wasm/traversal.ts`. */
 interface TraversalExports extends Record<Address | Size, WebAssembly.Global> {
   memory: WebAssembly.Memory;
   runPass: (isVertical: boolean, lineLength: number, linesCount: number, isBoardEmpty: boolean) => void;
@@ -68,9 +67,9 @@ interface DirectionTables {
 
 export interface WasmTables {
   anchors: Uint8Array;
-  /** Two numbers for each cell: letters 0..31 and 32..63 as bits. */
+  /** Two numbers for each cell: a mask of letters 0 to 31, and a mask of letters 32 to 63. */
   cellLetters: Int32Array;
-  /** Like cellLetters, but tiles. */
+  /** Like `cellLetters`, but with tiles instead of letters. */
   cellMasks: Int32Array;
   cellScores: Int32Array;
   cellTiles: Uint8Array;
@@ -87,7 +86,6 @@ export interface WasmTables {
   rightCellLetters: Int32Array;
   startsDigraph: Uint8Array;
   tileCodes: Uint8Array;
-  /** Arrays of each tile. */
   tileLetters: { left: Uint8Array[]; right: Uint8Array[] };
   tilePoints: Int32Array;
   wordMultipliers: Int32Array;
@@ -112,18 +110,18 @@ interface Pass {
 }
 
 /**
- * The traversal of {@link MoveGenerator} compiled to WebAssembly, together with a dictionary in its memory.
- * The caller fills {@link WasmTraversal.tables}, which `wasm/traversal.ts` describes.
+ * Runs the traversal of {@link MoveGenerator} in WebAssembly, and keeps a dictionary in the memory of WebAssembly.
+ * The caller has to fill {@link WasmTraversal.tables} first. `wasm/traversal.ts` describes each of them.
  */
 export class WasmTraversal {
-  /** Reads the dictionary from the memory of this traversal, so there is only one copy of it. */
+  /** Reads the dictionary from the memory of WebAssembly, so that there is no second copy of it. */
   public readonly gaddag: BitmapGaddag;
 
   public readonly tables: WasmTables;
 
   private readonly traversal: TraversalExports;
 
-  /** Shares the memory with the other one. Undefined until a solve with digraphs needs it. */
+  /** Created by the first solve that needs it. Uses the memory of the other traversal. */
   private digraphTraversal: TraversalExports | undefined;
 
   private currentTraversal: TraversalExports;
@@ -136,12 +134,11 @@ export class WasmTraversal {
 
   private readonly moveTiles: Uint8Array;
 
-  /** Takes the output of `packGaddag`. */
   constructor(packedGaddag: Uint8Array) {
     this.traversal = this.instantiate(TRAVERSAL_WASM);
     this.currentTraversal = this.traversal;
 
-    // Growing replaces the buffer, so every view of it has to come later.
+    // Growing the memory replaces its buffer, so typed arrays that use the buffer have to be created after that.
     const { memory } = this.traversal;
     const dictionary = this.addressOf('DICTIONARY');
     const missingBytes = dictionary + packedGaddag.length - memory.buffer.byteLength;
@@ -254,7 +251,7 @@ export class WasmTraversal {
     return this.traversal[name].value as number;
   }
 
-  /** WebAssembly has room for a fixed number of moves, and calls this whenever it runs out of it. */
+  /** WebAssembly calls this when it has no more room for moves, and at the end of each pass. */
   private flush(count: number): void {
     const { moves } = this;
     moves.reserve(count);

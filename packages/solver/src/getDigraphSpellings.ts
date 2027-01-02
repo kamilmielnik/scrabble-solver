@@ -1,4 +1,4 @@
-/** All the ways to spell a digraph with more than one tile, as indices of the characters of the tiles. */
+/** Returns every sequence of two or more tiles that spells a digraph. Tiles are indices in `characters`. */
 export function getDigraphSpellings(digraphs: readonly string[], characters: readonly string[]): number[][] {
   return digraphs.flatMap((digraph) => getSpellings(digraph, characters)).filter((spelling) => spelling.length > 1);
 }

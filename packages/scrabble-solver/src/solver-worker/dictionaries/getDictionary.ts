@@ -10,9 +10,9 @@ export async function getDictionary(locale: Locale): Promise<Response | undefine
 }
 
 /**
- * Safari reads the whole body to find a cached response - up to 30 ms for the largest dictionaries, and that
- * on every solve - but not to list requests, so the version is also in the request that the dictionary is cached
- * under. Undefined when there is no dictionary, or when it is one from `legacyDictionary`.
+ * Every solve needs the version. Safari reads the whole dictionary to return a cached response, which takes up to
+ * 30 ms, but it does not do that to list cached requests. That is why the version is in a header of the request.
+ * Returns undefined if there is no cached dictionary, or if `legacyDictionary.ts` still has to convert it.
  */
 export async function getDictionaryVersion(locale: Locale): Promise<string | undefined> {
   const cache = await caches.open(DICTIONARY_CACHE);

@@ -1,6 +1,6 @@
 export const DICTIONARY_CACHE = 'dictionary-api-cache';
 
-/** A header of the request that a dictionary is cached under, see `getDictionaryVersion`. */
+/** Dictionaries are cached with their version in this request header, see `getDictionaryVersion`. */
 export const VERSION_HEADER = 'x-dictionary-version';
 
 export const REVALIDATED_AT_CACHE = 'dictionary-revalidated-at';

@@ -4,7 +4,7 @@ import { DICTIONARY_CACHE, VERSION_HEADER } from './constants';
 import { getDictionaryUrl } from './getDictionaryUrl';
 import { readVersion } from './readVersion';
 
-/** `source` is the response that the dictionary was made from. */
+/** `source` is the response with the dictionary before it was converted. */
 export async function cacheDictionary(
   locale: Locale,
   dictionary: Uint8Array<ArrayBuffer>,
@@ -16,9 +16,7 @@ export async function cacheDictionary(
   await cache.put(request, new Response(dictionary, { headers }));
 }
 
-/**
- * The cached body is not the downloaded one, so of its headers only those that tell versions apart still apply.
- */
+/** Other headers, such as the length, describe the downloaded body, which is not the one that is cached. */
 function getVersionHeaders({ headers }: Response): Headers {
   const versionHeaders = new Headers();
 
