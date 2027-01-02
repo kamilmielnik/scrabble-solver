@@ -4,6 +4,7 @@ export * from './getCells';
 export * from './getCollidingWords';
 export * from './getCollisions';
 export * from './getWord';
+export * from './hasCell';
 export * from './isConsonant';
 export * from './isSameBoardWord';
 export * from './isVowel';

@@ -1,6 +1,6 @@
 import { type Board } from './Board';
 import { type Cell } from './Cell';
-import { countCollisions, getCells, getCollisions, getWord, isConsonant, isVowel, unpackResult } from './lib';
+import { countCollisions, getCells, getCollisions, getWord, hasCell, isConsonant, isVowel, unpackResult } from './lib';
 import { type Locale } from './Locale';
 import { type PackedResults } from './PackedResults';
 import { type ResultJson } from './ResultJson';
@@ -25,6 +25,7 @@ interface Details extends Placement {
  */
 interface Source {
   countCollisions: (id: number) => number;
+  hasCell: (id: number, x: number, y: number) => boolean;
   readJson: (id: number) => Pick<ResultJson, 'blankIndices' | 'isHorizontal' | 'tiles' | 'x' | 'y'>;
   readPlacement: (id: number) => Placement;
   readWord: (id: number) => string;
@@ -131,6 +132,10 @@ export class Result {
     return 1 + this.source.countCollisions(this.id);
   }
 
+  public hasCell(x: number, y: number): boolean {
+    return this.source.hasCell(this.id, x, y);
+  }
+
   public toJson(): ResultJson {
     const { blankIndices, isHorizontal, tiles, x, y } = this.source.readJson(this.id);
     return { blankIndices: [...blankIndices], id: this.id, isHorizontal, points: this.points, tiles: [...tiles], x, y };
@@ -154,6 +159,7 @@ export class Result {
 
 const createSource = (board: Board, readJson: (id: number) => ResultJson): Source => ({
   countCollisions: (id) => countCollisions(board, readJson(id)),
+  hasCell: (id, x, y) => hasCell(board, readJson(id), x, y),
   readJson,
   readPlacement: (id) => getPlacement(board, readJson(id)),
   readWord: (id) => getWord(board, readJson(id)),
@@ -161,6 +167,7 @@ const createSource = (board: Board, readJson: (id: number) => ResultJson): Sourc
 
 const createPlacementSource = ({ cells, collisions }: Placement): Source => ({
   countCollisions: () => collisions.length,
+  hasCell: (_id, x, y) => cells.some((cell) => cell.x === x && cell.y === y),
   readJson: () => {
     const tiles = getTiles(cells);
 

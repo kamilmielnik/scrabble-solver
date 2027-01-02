@@ -18,7 +18,7 @@ export const groupResults = (
     return undefined;
   }
 
-  // Reading the word or the cells of a result works them out, which takes long for tens of thousands of results.
+  // Matching works out the word or the position of every result, which takes long for tens of thousands of them.
   if (query.trim().length === 0 && cellFilters.length === 0) {
     return { matching: results, other: [] };
   }
@@ -44,21 +44,7 @@ export const groupResults = (
 };
 
 export const resultMatchesCellFilter = (result: Result, cellFilters: CellFilter[]): boolean => {
-  const excludeFilters = cellFilters.filter((filter) => filter.type === 'exclude');
-  const matchesExcludeFilters = excludeFilters.every(({ x, y }) => {
-    return result.cells.every((cell) => cell.x !== x || cell.y !== y);
-  });
-
-  if (!matchesExcludeFilters) {
-    return false;
-  }
-
-  const includeFilter = cellFilters.filter((filter) => filter.type === 'include');
-  const matchesIncludeFilters = includeFilter.every(({ x, y }) => {
-    return result.cells.some((cell) => cell.x === x && cell.y === y);
-  });
-
-  return matchesExcludeFilters && matchesIncludeFilters;
+  return cellFilters.every(({ type, x, y }) => result.hasCell(x, y) === (type === 'include'));
 };
 
 interface SortParameters {

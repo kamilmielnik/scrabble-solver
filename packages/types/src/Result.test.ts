@@ -142,6 +142,7 @@ describe('Result', () => {
     const cells = [new Cell({ tile: new Tile({ character: 'a' }), x: 0, y: 0 })];
     const source = {
       countCollisions: () => 2,
+      hasCell: () => true,
       readJson: () => createJson({ blankIndices: [1], tiles: ['a', 'e'], x: 3, y: 4 }),
       readPlacement: mock(() => ({ cells, collisions: [] })),
       readWord: () => 'ae',
@@ -151,6 +152,7 @@ describe('Result', () => {
     expect([result.id, result.points, result.word, result.wordsCount]).toEqual([1, 4, 'ae', 3]);
     expect([result.blanksCount, result.consonantsCount, result.tilesCount, result.vowelsCount]).toEqual([1, 0, 2, 1]);
     expect(result.position).toEqual({ isHorizontal: true, x: 3, y: 4 });
+    expect(result.hasCell(3, 4)).toBe(true);
     expect(source.readPlacement).not.toHaveBeenCalled();
     expect(result.cells).toBe(cells);
     expect(result.words).toEqual(['a']);
@@ -171,6 +173,9 @@ describe('Result', () => {
         expect(result.word).toBe(result.words[0]);
         expect(result.wordsCount).toBe(result.words.length);
         expect(result.position).toEqual({ isHorizontal, x: result.cells[0].x, y: result.cells[0].y });
+
+        const covered = board.rows.flat().filter((cell) => result.hasCell(cell.x, cell.y));
+        expect(covered.map(readPoint)).toEqual(result.cells.map(readPoint));
       }
     }
   });
@@ -368,11 +373,16 @@ describe('Result', () => {
     expect(result.words).toEqual(['ab', 'bc']);
     expect(result.wordsCount).toBe(2);
     expect(result.pointsRatio).toBe(4);
+    expect([result.hasCell(1, 0), result.hasCell(1, 1)]).toEqual([true, false]);
   });
 });
 
 function createResult(rows: string[], overrides: Partial<ResultJson>): Result {
   return Result.fromJson(createJson(overrides), Board.fromStringArray(rows), LOCALE);
+}
+
+function readPoint({ x, y }: Cell): string {
+  return `${x},${y}`;
 }
 
 function createJson(overrides: Partial<ResultJson>): ResultJson {
