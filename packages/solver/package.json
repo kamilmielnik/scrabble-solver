@@ -44,6 +44,6 @@
   "devDependencies": {
     "@scrabble-solver/configs": "2.19.4",
     "@scrabble-solver/dictionaries": "2.19.4",
-    "assemblyscript": "0.28.21"
+    "assemblyscript": "0.28.22"
   }
 }
