@@ -97,14 +97,6 @@ export class Result {
     return this.countLetters(isConsonant);
   }
 
-  public get length(): number {
-    return this.cells.length;
-  }
-
-  public get pointsRatio(): number {
-    return this.points / this.tilesCount;
-  }
-
   public get position(): Pick<ResultJson, 'isHorizontal' | 'x' | 'y'> {
     const { isHorizontal, x, y } = this.source.readJson(this.id);
     return { isHorizontal, x, y };
@@ -141,14 +133,6 @@ export class Result {
   public toJson(): ResultJson {
     const { blankIndices, isHorizontal, tiles, x, y } = this.source.readJson(this.id);
     return { blankIndices: [...blankIndices], id: this.id, isHorizontal, points: this.points, tiles: [...tiles], x, y };
-  }
-
-  public isHorizontal(): boolean {
-    return this.source.readJson(this.id).isHorizontal;
-  }
-
-  public isVertical(): boolean {
-    return !this.isHorizontal();
   }
 
   /** Blanks are neither consonants nor vowels. */

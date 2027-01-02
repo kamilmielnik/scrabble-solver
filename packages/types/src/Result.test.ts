@@ -184,7 +184,7 @@ describe('Result', () => {
     it('separates the cells of the word from the tiles placed for it', () => {
       const result = createResult(['     ', '     ', ' a c ', '     ', '     '], { tiles: ['b'], x: 1, y: 2 });
 
-      expect(result.length).toBe(3);
+      expect(result.cells).toHaveLength(3);
       expect(result.tilesCount).toBe(1);
       expect(result.tiles.map(String)).toEqual(['b']);
     });
@@ -193,7 +193,7 @@ describe('Result', () => {
       const result = createResult(EMPTY_ROWS, { tiles: ['ch', 'a'] });
 
       expect(result.word).toBe('cha');
-      expect(result.length).toBe(2);
+      expect(result.cells).toHaveLength(2);
       expect(result.tilesCount).toBe(2);
     });
 
@@ -260,44 +260,6 @@ describe('Result', () => {
 
       expect([english.consonantsCount, english.vowelsCount]).toEqual([0, 2]);
       expect([turkish.consonantsCount, turkish.vowelsCount]).toEqual([1, 1]);
-    });
-  });
-
-  describe('pointsRatio', () => {
-    it('divides the points by the tiles placed, not by the word length', () => {
-      const result = createResult(['     ', '     ', 'a    ', '     ', '     '], {
-        points: 10,
-        tiles: ['b', 'c', 'd', 'e'],
-        x: 0,
-        y: 2,
-      });
-
-      expect(result.length).toBe(5);
-      expect(result.pointsRatio).toBe(2.5);
-    });
-
-    it('counts a blank as a placed tile', () => {
-      expect(createResult(EMPTY_ROWS, { blankIndices: [1], points: 3, tiles: ['a', 'b'] }).pointsRatio).toBe(1.5);
-    });
-
-    it('is zero for a word worth nothing', () => {
-      expect(createResult(EMPTY_ROWS, { points: 0, tiles: ['a', 'b'] }).pointsRatio).toBe(0);
-    });
-  });
-
-  describe('direction', () => {
-    it('recognizes a horizontal word', () => {
-      const result = createResult(EMPTY_ROWS, { tiles: ['a', 'b'], x: 1, y: 2 });
-
-      expect(result.isHorizontal()).toBe(true);
-      expect(result.isVertical()).toBe(false);
-    });
-
-    it('recognizes a vertical word', () => {
-      const result = createResult(EMPTY_ROWS, { isHorizontal: false, tiles: ['a', 'b'], x: 1, y: 2 });
-
-      expect(result.isHorizontal()).toBe(false);
-      expect(result.isVertical()).toBe(true);
     });
   });
 
@@ -372,7 +334,7 @@ describe('Result', () => {
     expect(result.collisions).toEqual([collision]);
     expect(result.words).toEqual(['ab', 'bc']);
     expect(result.wordsCount).toBe(2);
-    expect(result.pointsRatio).toBe(4);
+    expect(result.position).toEqual({ isHorizontal: true, x: 0, y: 0 });
     expect([result.hasCell(1, 0), result.hasCell(1, 1)]).toEqual([true, false]);
   });
 });

@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import { BLANK, BONUS_CHARACTER, BONUS_WORD, NO_BONUS } from '@scrabble-solver/constants';
+import { BLANK, BONUS_CHARACTER, BONUS_WORD } from '@scrabble-solver/constants';
 import { describe, expect, it } from 'bun:test';
 
 import { Cell } from './Cell';
@@ -122,7 +122,7 @@ describe('Config', () => {
     });
 
     it('carries each bonus field across', () => {
-      expect(config.bonuses[1].toJson()).toStrictEqual({
+      expect(config.bonuses[1]).toMatchObject({
         multiplier: 3,
         score: 5,
         type: BONUS_CHARACTER,
@@ -172,20 +172,6 @@ describe('Config', () => {
       });
 
       expect(stacked.getCellBonus(new Cell({ x: 0, y: 0 }))?.multiplier).toBe(2);
-    });
-  });
-
-  describe('getCellBonusValue', () => {
-    it('reads a character bonus', () => {
-      expect(config.getCellBonusValue(new Cell({ x: 1, y: 2 }))).toEqual({ characterMultiplier: 2, wordMultiplier: 1 });
-    });
-
-    it('reads a word bonus', () => {
-      expect(config.getCellBonusValue(new Cell({ x: 5, y: 6 }))).toEqual({ characterMultiplier: 1, wordMultiplier: 4 });
-    });
-
-    it('falls back to no bonus', () => {
-      expect(config.getCellBonusValue(new Cell({ x: 0, y: 0 }))).toBe(NO_BONUS);
     });
   });
 

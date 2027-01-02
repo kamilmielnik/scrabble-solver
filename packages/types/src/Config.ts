@@ -1,10 +1,9 @@
 /* eslint-disable max-lines */
 
-import { BLANK, BONUS_CHARACTER, BONUS_WORD, NO_BONUS } from '@scrabble-solver/constants';
+import { BLANK, BONUS_CHARACTER, BONUS_WORD } from '@scrabble-solver/constants';
 
 import { type Bingo } from './Bingo';
 import { type Bonus } from './Bonus';
-import { type BonusValue } from './BonusValue';
 import { type Cell } from './Cell';
 import { CharacterBonus } from './CharacterBonus';
 import { type ConfigJson } from './ConfigJson';
@@ -86,10 +85,6 @@ export class Config {
 
   public getCellBonus(cell: Cell): Bonus | undefined {
     return this.bonuses.find((bonus) => bonus.matchesCellCoordinates(cell));
-  }
-
-  public getCellBonusValue(cell: Cell): BonusValue {
-    return this.getCellBonus(cell)?.value || NO_BONUS;
   }
 
   public getCharacterPoints(character: string | null): number | undefined {

@@ -4,7 +4,6 @@ export { BoardJson } from './BoardJson';
 export { BoardWord } from './BoardWord';
 export { Bonus } from './Bonus';
 export { BonusJson } from './BonusJson';
-export { BonusValue } from './BonusValue';
 export { Cell } from './Cell';
 export { CellJson } from './CellJson';
 export { CharacterBonus } from './CharacterBonus';
@@ -25,7 +24,6 @@ export { Tile } from './Tile';
 export { TileConfig } from './TileConfig';
 export { TileJson } from './TileJson';
 export {
-  isBingo,
   isBoardJson,
   isCellJson,
   isError,
