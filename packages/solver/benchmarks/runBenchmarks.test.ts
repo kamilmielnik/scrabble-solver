@@ -9,12 +9,12 @@ import { solve } from '../src';
 
 import { MEASURED_RUNS, runBenchmarks } from './runBenchmarks';
 import { LANGUAGE_SCENARIOS } from './scenarios';
-import { type Measurement } from './types';
+import { type Measurement, Engine } from './types';
 
 const ENGLISH_GADDAG = Gaddag.fromArray(['as', 'at', 'in', 'rate', 'sat', 'tin', 'tins']);
 const POLISH_GADDAG = Gaddag.fromArray(['as', 'na', 'ona', 'on', 'sen', 'ser']);
 
-describe('runBenchmarks', () => {
+describe.each([Engine.TypeScript, Engine.WebAssembly])('runBenchmarks in %s', (engine) => {
   let getDictionary: Mock<typeof dictionaries.get>;
   let log: Mock<typeof console.log>;
   let measurements: Measurement[];
@@ -22,7 +22,7 @@ describe('runBenchmarks', () => {
   beforeAll(async () => {
     getDictionary = spyOn(dictionaries, 'get').mockImplementation(getSmallGaddag);
     log = spyOn(console, 'log').mockImplementation(() => undefined);
-    measurements = await runBenchmarks();
+    measurements = await runBenchmarks(engine);
   });
 
   afterAll(() => {
@@ -73,9 +73,25 @@ describe('runBenchmarks', () => {
   it('logs one progress line per measurement', () => {
     expect(log.mock.calls).toHaveLength(measurements.length);
     expect(String(log.mock.calls[1][0])).toMatch(
-      new RegExp(`^English \\(US\\) - 1 blank - median \\d+ ms - ${measurements[1].resultsCount} results$`),
+      new RegExp(
+        `^${engine} - English \\(US\\) - 1 blank - median [\\d.]+ ms - ${measurements[1].resultsCount} results$`,
+      ),
     );
   });
+});
+
+it('does not pass the TypeScript solver off as WebAssembly', async () => {
+  const getDictionary = spyOn(dictionaries, 'get').mockImplementation(getSmallGaddag);
+  const instantiate = spyOn(WebAssembly, 'Instance').mockImplementation((() => {
+    throw new Error('No WebAssembly');
+  }) as never);
+
+  try {
+    await expect(runBenchmarks(Engine.WebAssembly)).rejects.toThrow('Cannot load the dictionary into WebAssembly');
+  } finally {
+    getDictionary.mockRestore();
+    instantiate.mockRestore();
+  }
 });
 
 function getSmallGaddag(locale: Locale): Promise<Gaddag> {

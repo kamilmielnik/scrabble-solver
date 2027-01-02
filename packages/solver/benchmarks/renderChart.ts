@@ -1,5 +1,5 @@
 import { formatBlanksCount, formatDuration, getMeasurement, median, unique } from './lib';
-import { type Measurement } from './types';
+import { type EngineMeasurements, type Measurement } from './types';
 
 const WIDTH = 720;
 const HEIGHT = 420;
@@ -38,7 +38,7 @@ const STYLE = `
       .title { fill: #ffffff; }
     }`;
 
-export const renderChart = (measurements: Measurement[]): string => {
+export const renderChart = ({ engine, measurements }: EngineMeasurements): string => {
   const blanksCounts = unique(measurements.map((measurement) => measurement.blanksCount)).sort((a, b) => a - b);
   const labels = unique(measurements.map((measurement) => measurement.label));
   const maxDuration = Math.max(...measurements.map((measurement) => median(measurement.durations)));
@@ -46,10 +46,10 @@ export const renderChart = (measurements: Measurement[]): string => {
   const scaleMax = Math.ceil((maxDuration * SCALE_HEADROOM) / tickStep) * tickStep;
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="Median solve() duration by number of blanks on the rack, for ${labels.join(', ')}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="Median solve() duration in ${engine} by number of blanks on the rack, for ${labels.join(', ')}">`,
     `  <style>${STYLE}</style>`,
     `  <rect class="surface" width="${WIDTH}" height="${HEIGHT}" rx="8" />`,
-    `  <text class="title" x="24" y="32">solve() median duration</text>`,
+    `  <text class="title" x="24" y="32">solve() median duration in ${engine}</text>`,
     `  <text class="subtitle" x="24" y="50">Scrabble, mid-game board, 7 tiles on the rack, letters replaced by blanks</text>`,
     renderLegend(labels),
     renderScale(tickStep, scaleMax),

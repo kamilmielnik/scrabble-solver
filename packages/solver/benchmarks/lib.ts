@@ -1,4 +1,4 @@
-import { type Measurement } from './types';
+import { type Engine, type Measurement } from './types';
 
 export const getMeasurement = (measurements: Measurement[], label: string, blanksCount: number): Measurement => {
   const measurement = measurements.find(
@@ -19,6 +19,10 @@ export const median = (values: number[]): number => {
 };
 
 export const formatDuration = (milliseconds: number): string => {
+  if (milliseconds < 9.95) {
+    return `${milliseconds.toFixed(1)} ms`;
+  }
+
   const rounded = Math.round(milliseconds);
   return rounded < 1000 ? `${rounded} ms` : `${(milliseconds / 1000).toFixed(1)} s`;
 };
@@ -28,5 +32,7 @@ export const formatBlanksCount = (blanksCount: number): string => {
 };
 
 export const formatInteger = (value: number): string => value.toLocaleString('en-US');
+
+export const getChartFilename = (engine: Engine): string => `chart-${engine.toLowerCase()}.svg`;
 
 export const unique = <T>(values: T[]): T[] => [...new Set(values)];
